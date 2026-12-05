@@ -17,6 +17,13 @@ Copy-Item .env.example .env
 
 Set `VITE_API_BASE_URL` in `.env` to the backend origin and API prefix for your environment, for example `http://localhost:8080/api/v1`. Production builds require a valid absolute HTTPS URL; development supports local HTTP. The value is public routing configuration, not a secret. Do not put credentials, JWT signing keys, SMTP/database passwords, or other secrets in `VITE_*` variables.
 
+Vite does not load `.env.example` directly. Alternatively, set the value in
+the ignored `.env.local` file; it takes precedence over `.env`. Include
+`/api/v1` exactly once and restart the Vite server after changing environment
+files. An empty development URL sends requests to the frontend origin, where
+no API proxy is configured. For a cross-origin API, the backend must allow the
+exact frontend origin (including scheme and port) through CORS.
+
 ## Commands
 
 ```powershell

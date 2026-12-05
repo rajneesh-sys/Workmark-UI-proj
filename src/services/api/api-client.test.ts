@@ -8,11 +8,67 @@ import { describe, expect, it, vi } from "vitest";
 import { environment } from "../../config/environment";
 import { getAccessToken, setAccessToken } from "./access-token";
 import { apiClient, UNAUTHORIZED_EVENT } from "./api-client";
+import { login } from "./auth-api";
 
 describe("central API client", () => {
   it("uses the configured base URL, JSON headers, and request timeout", () => {
     expect(apiClient.defaults.baseURL).toBe(environment.apiBaseUrl);
     expect(apiClient.defaults.timeout).toBe(15_000);
+  });
+
+  it("sends login to the configured API prefix and parses the success envelope", async () => {
+    const previousBaseUrl = apiClient.defaults.baseURL;
+    const previousAdapter = apiClient.defaults.adapter;
+    apiClient.defaults.baseURL = "https://api.example.test/api/v1";
+    apiClient.defaults.adapter = async (config) => {
+      expect(apiClient.getUri(config)).toBe(
+        "https://api.example.test/api/v1/auth/login",
+      );
+      return {
+        config,
+        status: 200,
+        statusText: "OK",
+        headers: new AxiosHeaders(),
+        data: {
+          success: true,
+          message: "OK",
+          timestamp: "2026-01-01T00:00:00Z",
+          data: {
+            accessToken: "test-token",
+            tokenType: "Bearer",
+            expiresIn: 3600,
+            user: {
+              id: "test-user",
+              companyId: null,
+              employeeId: null,
+              email: "admin@example.test",
+              role: "SUPER_ADMIN",
+            },
+          },
+        },
+      };
+    };
+
+    try {
+      await expect(
+        login({ email: "admin@example.test", password: "test-password" }),
+      ).resolves.toMatchObject({
+        accessToken: "test-token",
+        tokenType: "Bearer",
+        user: { role: "SUPER_ADMIN" },
+      });
+    } finally {
+      if (previousBaseUrl === undefined) {
+        delete apiClient.defaults.baseURL;
+      } else {
+        apiClient.defaults.baseURL = previousBaseUrl;
+      }
+      if (previousAdapter === undefined) {
+        delete apiClient.defaults.adapter;
+      } else {
+        apiClient.defaults.adapter = previousAdapter;
+      }
+    }
   });
 
   it("does not send requests when the production API URL is invalid", async () => {
