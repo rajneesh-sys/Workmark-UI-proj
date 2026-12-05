@@ -65,5 +65,11 @@ describe("role access utilities", () => {
     expect(
       getNavigationForRole(UserRole.Employee).map((item) => item.label),
     ).toContain("Leave");
+    expect(
+      getNavigationForRole(UserRole.CompanyAdmin).map((item) => item.label),
+    ).toContain("User accounts");
+    expect(
+      getNavigationForRole(UserRole.HR).map((item) => item.label),
+    ).not.toContain("User accounts");
   });
 });

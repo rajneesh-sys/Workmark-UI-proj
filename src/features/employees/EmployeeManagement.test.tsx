@@ -13,8 +13,10 @@ import type {
 } from "../../types/api";
 import { UserRole, type UserRole as Role } from "../../types/auth";
 import { AuthProvider, useAuth } from "../auth/AuthProvider";
+import { createEmployeeAccount } from "../accounts/accounts-api";
 import { listDepartments } from "../departments/departments-api";
 import { EmployeeDirectoryPage } from "./EmployeeDirectoryPage";
+import { EmployeeDetailPage } from "./EmployeeDetailPage";
 import { EmployeeFormPage } from "./EmployeeFormPage";
 import {
   createEmployee,
@@ -34,6 +36,9 @@ vi.mock("./employees-api", () => ({
   getMyEmployee: vi.fn(),
   updateEmployee: vi.fn(),
   updateEmployeeStatus: vi.fn(),
+}));
+vi.mock("../accounts/accounts-api", () => ({
+  createEmployeeAccount: vi.fn(),
 }));
 
 const employee: EmployeeView = {
@@ -143,6 +148,25 @@ function renderEditForm() {
   );
 }
 
+function renderEmployeeDetail(role: Role) {
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={["/team/employee-1"]}>
+          <Session role={role}>
+            <Routes>
+              <Route
+                path="/team/:employeeId"
+                element={<EmployeeDetailPage />}
+              />
+            </Routes>
+          </Session>
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+}
+
 beforeEach(() => {
   queryClient.clear();
   vi.clearAllMocks();
@@ -153,6 +177,13 @@ beforeEach(() => {
   vi.mocked(createEmployee).mockResolvedValue(employee);
   vi.mocked(getEmployee).mockResolvedValue(employee);
   vi.mocked(updateEmployee).mockResolvedValue(employee);
+  vi.mocked(createEmployeeAccount).mockResolvedValue({
+    id: "account-1",
+    companyId: "company-1",
+    employeeId: employee.id,
+    email: employee.email,
+    role: UserRole.Employee,
+  });
 });
 
 describe("employee management", () => {
@@ -292,5 +323,26 @@ describe("employee management", () => {
         joiningDate: employee.joiningDate,
       });
     });
+  });
+
+  it("lets HR create a login only for the active employee record", async () => {
+    const user = userEvent.setup();
+    renderEmployeeDetail(UserRole.HR);
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+
+    expect(await screen.findByText("Morgan Reed")).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Create employee login" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Create login" }));
+
+    await waitFor(() => {
+      expect(vi.mocked(createEmployeeAccount).mock.calls[0]?.[0]).toBe(
+        employee.id,
+      );
+    });
+    expect(
+      await screen.findByText(/Login account morgan@example.test was created/),
+    ).toBeVisible();
   });
 });

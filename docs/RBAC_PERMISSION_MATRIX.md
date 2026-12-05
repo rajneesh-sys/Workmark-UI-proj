@@ -37,6 +37,7 @@ The backend role enum is exactly `SUPER_ADMIN`, `COMPANY_ADMIN`, `HR`, `MANAGER`
 - **Manager:** Employee scope is **direct reports** whose `managerId` equals the manager account's linked employee ID; this is not an unlimited company directory or recursive reporting tree. The same access policy is used by employee details, leave, balances, approvals, and attendance. A manager account without linked employee record cannot access team operations.
 - **Employee:** Must be linked to an employee record for self-service endpoints. Employee identity comes from the authenticated account, not a requested employee ID. Supplying another employee ID is denied or resolves as not found based on the endpoint.
 - **Creation restrictions:** Employee accounts can be created by Company Admin or HR for active in-company employees. Company Admin alone creates HR and Manager accounts; manager accounts must be linked to an active employee and use the employee's email.
+- **Phase 6 UI:** `/company/accounts` and its navigation item are Company Admin-only. HR can create an employee login only from a permitted active employee detail. `/account` is shared across authenticated roles for `/auth/me` and password change; it does not expose unsupported account status or reactivation.
 - **Backend remains authoritative:** UI-only role checks can hide unavailable actions for usability, but every route and action must handle backend 401/403/404. Never use role claims cached in a token, local state, or route parameter to establish access.
 
 ## Frontend navigation recommendation

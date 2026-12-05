@@ -6,7 +6,6 @@ import { PublicRoute } from "../features/auth/PublicRoute";
 import { PermissionGuard } from "../features/auth/PermissionGuard";
 import { UserRole } from "../types/auth";
 import { ForbiddenPage, NotFoundPage, UnauthorizedPage } from "./status-pages";
-import { PlaceholderPage } from "./PlaceholderPage";
 import { RoleDashboardPage } from "../features/dashboard/RoleDashboardPage";
 import { LeavesPage } from "../features/leaves/pages/LeavesPage";
 import { EmployeeDirectoryPage } from "../features/employees/EmployeeDirectoryPage";
@@ -23,6 +22,8 @@ import {
   ResetPasswordPage,
 } from "../features/auth/AccountTokenPages";
 import { AppErrorBoundary, RootRedirect } from "./RouteViews";
+import { AccountPage } from "../features/accounts/AccountPage";
+import { CompanyAccountPage } from "../features/accounts/CompanyAccountPage";
 
 const companyRoles = [
   UserRole.CompanyAdmin,
@@ -116,6 +117,14 @@ export const router = createBrowserRouter([
                 path: "departments",
                 element: <DepartmentDirectoryPage />,
               },
+              {
+                path: "company/accounts",
+                element: (
+                  <PermissionGuard roles={[UserRole.CompanyAdmin]}>
+                    <CompanyAccountPage />
+                  </PermissionGuard>
+                ),
+              },
             ],
           },
           {
@@ -141,13 +150,7 @@ export const router = createBrowserRouter([
           },
           {
             path: "account",
-            element: (
-              <PlaceholderPage
-                eyebrow="Account"
-                title="Account settings"
-                description="Account settings are a placeholder in this foundation phase."
-              />
-            ),
+            element: <AccountPage />,
           },
           { path: "forbidden", element: <ForbiddenPage /> },
           { path: "*", element: <NotFoundPage /> },

@@ -1,6 +1,6 @@
 # WorkMark frontend
 
-The WorkMark frontend is a React + TypeScript application for the existing WorkMark backend. Phases 1–3 provide the responsive shell, authentication/authorization, role dashboards, and supported core administration pages. Phase 4 adds audited leave workflows; Phase 5 adds role-scoped attendance self-service and administration without changing the existing architecture.
+The WorkMark frontend is a React + TypeScript application for the existing WorkMark backend. Phases 1–3 provide the responsive shell, authentication/authorization, role dashboards, and supported core administration pages. Phase 4 adds audited leave workflows; Phase 5 adds role-scoped attendance self-service and administration; Phase 6 adds only backend-supported account and company administration workflows.
 
 ## Requirements
 
@@ -41,6 +41,8 @@ npm run build
 - Authentication services use the audited `/auth/login`, `/auth/me`, `/auth/logout`, `/auth/password-reset/request`, `/auth/password-reset/confirm`, and `/auth/activate` contracts. No refresh flow is implemented.
 - Five API-backed role dashboards. Employee data uses self endpoints; manager data uses endpoints whose results the backend scopes to authorized direct reports; HR and Company Admin views remain separate.
 - Supported employee directory, details, create/update/status operations, company-scoped department management, company profile view/update for Company Admin, and Super Admin company onboarding.
+- Selective administration workflows: HR/Manager account provisioning for Company Admin, employee login creation for Company Admin/HR, current-account and password management for all roles, and company status actions limited to the successful onboarding response.
+- Company timezone changes validate an IANA-compatible identifier, require confirmation, and invalidate attendance data. Account-creation responses omit setup tokens before they enter UI state.
 - Role-specific leave experiences: employees apply for and review their own leave; managers review direct-report requests; HR and Company Admin review company requests and administer supported leave policies and balance transactions.
 - Leave requests, status history, balances, policies, and ledger entries use verified backend contracts, server pagination/sorting, and shared query invalidation. Super Admin has no tenant leave access.
 - Role-scoped attendance pages: employee self-service check-in/out and history; company/HR/manager daily and authorized employee history; Company Admin/HR-only corrections with immutable audit history.
@@ -53,9 +55,9 @@ npm run build
 
 The backend remains authoritative for authorization and tenant scope. Manager employee, leave, and attendance data is limited by backend service scope; frontend guards only shape navigation and UX. HR does not inherit Company Admin-only company-profile editing. Leave days are inclusive calendar days; the backend does not model weekends, holidays, or half-days. Policy and balance limits are enforced by the backend. Attendance has no dedicated open-session read, schedule, policy, regularization/approval flow, or company aggregate endpoint.
 
-The backend uses Bearer access tokens and has no refresh-token endpoint or HttpOnly-cookie contract. Access tokens remain in memory; reloading the page ends the session and requires sign-in again. Password-reset confirmation remains development-only until backend request-binding validation is independently verified with controller/API regression tests; client validation is not a security fix. See [known limitations](./docs/KNOWN_LIMITATIONS.md).
+The backend uses Bearer access tokens and has no refresh-token endpoint or HttpOnly-cookie contract. Access tokens remain in memory; reloading the page ends the session and requires sign-in again. Password-reset confirmation remains development-only until backend request-binding validation is independently verified with controller/API regression tests; client validation is not a security fix. There is no account directory/status endpoint, so account reactivation and invitation resend are not exposed. See [known limitations](./docs/KNOWN_LIMITATIONS.md).
 
-The Phase 0 backend audit is in `docs/`. Read [frontend architecture](./docs/FRONTEND_ARCHITECTURE.md), [API integration](./docs/API_INTEGRATION.md), [leave management audit](./docs/LEAVE_MANAGEMENT_AUDIT.md), [leave implementation](./docs/LEAVE_MANAGEMENT_IMPLEMENTATION.md), [attendance contract audit](./docs/ATTENDANCE_MANAGEMENT_AUDIT.md), [known limitations](./docs/KNOWN_LIMITATIONS.md), and [authentication implementation](./docs/AUTHENTICATION_IMPLEMENTATION.md) before extending these areas.
+The backend audit and Phase 6 administration artifacts are in `docs/`. Read [frontend architecture](./docs/FRONTEND_ARCHITECTURE.md), [API integration](./docs/API_INTEGRATION.md), [backend/frontend coverage matrix](./docs/BACKEND_FRONTEND_COVERAGE_MATRIX.md), [administration audit](./docs/ADMINISTRATION_MANAGEMENT_AUDIT.md), [leave management audit](./docs/LEAVE_MANAGEMENT_AUDIT.md), [leave implementation](./docs/LEAVE_MANAGEMENT_IMPLEMENTATION.md), [attendance contract audit](./docs/ATTENDANCE_MANAGEMENT_AUDIT.md), [known limitations](./docs/KNOWN_LIMITATIONS.md), and [authentication implementation](./docs/AUTHENTICATION_IMPLEMENTATION.md) before extending these areas.
 
 ## Repository status
 

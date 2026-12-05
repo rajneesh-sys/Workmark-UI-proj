@@ -19,7 +19,11 @@ These are intentional backend/API boundaries, not missing frontend promises.
 - Leave types are fixed backend enums with no CRUD endpoint. The backend rejects nonzero carry-forward expiry and does not ledger unpaid leave.
 - The backend remains authoritative for status transitions, request overlap, employee eligibility, policy configuration, leave balance sufficiency, manager direct-report access, and balance transaction limits.
 - Employee activation and login-account creation are distinct backend workflows. Creating an employee does not create a login. Reactivating an employee record does not reactivate a previously deactivated linked account.
-- The current Super Admin UI supports company onboarding only. Although the API has a company status mutation, there is no company listing/details API to identify and manage companies safely in a platform directory.
+- The backend has no account list, account detail/status, invitation resend/history, or generic role-change API. Company Admin account reactivation exists only when a valid account ID is already known, but the frontend has no supported source to discover eligible IDs and does not offer reactivation.
+- Account creation may return a setup token in development/test. The frontend deliberately strips it, so account setup delivery for non-production environments must be coordinated with backend delivery/configuration rather than relying on the UI to reveal the token.
+- The Super Admin UI supports onboarding and changing status only for the company ID returned from that onboarding request. There is no company listing/details/history API to identify and manage arbitrary companies safely in a platform directory.
+- HR can create Employee logins but cannot provision HR/Manager roles, reactivate accounts, or update company profile. Company Admin alone provisions HR/Manager accounts.
+- Company timezone changes are validated in the browser, confirmed with an attendance-impact notice, and then validated again by the backend. Historical attendance is not rewritten.
 
 ## Backend security issue to track
 

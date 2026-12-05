@@ -44,8 +44,12 @@ export async function login(credentials: LoginRequest): Promise<AuthResponse> {
     .data;
 }
 
-export async function getCurrentUser(): Promise<AuthUserView> {
-  const response = await apiClient.get<unknown>("/auth/me");
+export async function getCurrentUser(
+  signal?: AbortSignal,
+): Promise<AuthUserView> {
+  const response = signal
+    ? await apiClient.get<unknown>("/auth/me", { signal })
+    : await apiClient.get<unknown>("/auth/me");
   return parseResponse(successEnvelopeSchema(userViewSchema), response.data)
     .data;
 }

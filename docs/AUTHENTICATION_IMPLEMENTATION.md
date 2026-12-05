@@ -28,6 +28,20 @@ The exact backend roles are:
 
 The role navigation and `PermissionGuard` are UX boundaries only. HR does not inherit Company Admin-only settings/account operations. Manager access is direct-report scoped. The backend must enforce every request.
 
+The account settings page uses `GET /auth/me` for the supported account
+identity fields and does not infer a display name or account activation state.
+`POST /auth/password` submits only the current/new password fields. On
+success, the backend invalidates every token for that account; the frontend
+clears the in-memory token, user context, and TanStack Query cache and requires
+a new sign-in. Account provisioning responses are parsed down to the account
+identity/role so optional development setup-token fields never enter UI state.
+
+Company Admin can create HR/Manager accounts with the exact backend request
+shapes. Company Admin and HR can create an Employee login for an active
+employee. There is no account listing/status API, so reactivation and
+invitation resend remain unavailable. HR is not granted Company Admin account
+provisioning permissions.
+
 ## Password-reset verification gate
 
 The Phase 0 audit reported that `AuthController.resetPassword` did not activate DTO validation. In the backend source inspected for Phase 2, the controller now has `@Valid`, and `PasswordResetConfirmation` declares blank/length constraints. However, the backend test search found service-level reset tests but no controller/API regression test proving invalid or missing request fields produce HTTP 400 at the binding boundary. Therefore independent verification remains outstanding, and this UI submits reset confirmation only in development. Client-side checks are usability aids, not a security fix.

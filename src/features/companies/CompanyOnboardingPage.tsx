@@ -3,7 +3,14 @@ import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
-import { Building2, CheckCircle2, LoaderCircle, Plus } from "lucide-react";
+import {
+  Building2,
+  CheckCircle2,
+  LoaderCircle,
+  Plus,
+  Power,
+} from "lucide-react";
+import { Badge } from "../../components/ui/Badge";
 import {
   Card,
   CardContent,
@@ -12,11 +19,12 @@ import {
   CardTitle,
 } from "../../components/ui/Card";
 import { Button } from "../../components/ui/Button";
+import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Input } from "../../components/ui/Input";
 import { Textarea } from "../../components/ui/Textarea";
-import type { CompanyRegistrationRequest } from "../../types/api";
-import { registerCompany } from "./companies-api";
+import type { CompanyRegistrationRequest, CompanyView } from "../../types/api";
+import { registerCompany, updateCompanyStatus } from "./companies-api";
 
 const onboardingSchema = z.object({
   companyName: z.string().trim().min(1).max(160),
@@ -51,9 +59,12 @@ function toRequest(values: OnboardingFormValues): CompanyRegistrationRequest {
 
 export function CompanyOnboardingPage() {
   const [created, setCreated] = useState<{
+    companyId: string;
     companyName: string;
     adminEmail: string;
+    status: CompanyView["status"];
   } | null>(null);
+  const [confirmingStatus, setConfirmingStatus] = useState(false);
   const form = useForm<OnboardingFormValues>({
     resolver: zodResolver(onboardingSchema),
     defaultValues: emptyValues,
@@ -62,14 +73,32 @@ export function CompanyOnboardingPage() {
     mutationFn: async (request: CompanyRegistrationRequest) => {
       const response = await registerCompany(request);
       return {
+        companyId: response.companyId,
         companyName: response.companyName,
         adminEmail: response.companyAdminEmail,
+        status: "ACTIVE" as const,
       };
     },
     onSuccess: (response) => {
       setCreated(response);
     },
+    retry: false,
   });
+  const statusMutation = useMutation({
+    mutationFn: (status: CompanyView["status"]) => {
+      if (!created)
+        throw new Error("Company onboarding result is unavailable.");
+      return updateCompanyStatus(created.companyId, status);
+    },
+    retry: false,
+    onSuccess: (company) => {
+      setCreated((current) =>
+        current ? { ...current, status: company.status } : current,
+      );
+      setConfirmingStatus(false);
+    },
+  });
+  const nextStatus = created?.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
   const onSubmit = form.handleSubmit((values) => {
     setCreated(null);
     mutation.mutate(toRequest(values));
@@ -88,20 +117,64 @@ export function CompanyOnboardingPage() {
         <EmptyState
           icon={CheckCircle2}
           title="Company created"
-          description={`${created.companyName} was created. The initial administrator is ${created.adminEmail}. The backend handles account setup; no setup token is exposed here.`}
+          description={`${created.companyName} was created. The initial administrator is ${created.adminEmail}. Account setup must be completed through the backend environment's configured delivery process; setup tokens are not displayed here.`}
           action={
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                form.reset(emptyValues);
-                setCreated(null);
-              }}
-            >
-              <Plus size={16} aria-hidden="true" />
-              Onboard another company
-            </Button>
+            <div className="feature-page__actions">
+              <Badge tone={created.status === "ACTIVE" ? "green" : "neutral"}>
+                {created.status}
+              </Badge>
+              <Button
+                type="button"
+                variant={created.status === "ACTIVE" ? "danger" : "secondary"}
+                onClick={() => setConfirmingStatus(true)}
+              >
+                <Power size={16} aria-hidden="true" />
+                {created.status === "ACTIVE"
+                  ? "Deactivate company"
+                  : "Activate company"}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  form.reset(emptyValues);
+                  statusMutation.reset();
+                  setCreated(null);
+                }}
+              >
+                <Plus size={16} aria-hidden="true" />
+                Onboard another company
+              </Button>
+            </div>
           }
+        />
+        <ConfirmationDialog
+          open={confirmingStatus}
+          onOpenChange={setConfirmingStatus}
+          title={
+            nextStatus === "INACTIVE"
+              ? "Deactivate this company?"
+              : "Activate this company?"
+          }
+          description={
+            nextStatus === "INACTIVE"
+              ? "Company users will be blocked from using the backend while the company is inactive. This action is scoped to the company created in this onboarding result."
+              : "This will allow users of this company to use the backend again. This action is scoped to the company created in this onboarding result."
+          }
+          confirmLabel={
+            statusMutation.isPending
+              ? "Updating…"
+              : nextStatus === "INACTIVE"
+                ? "Deactivate company"
+                : "Activate company"
+          }
+          destructive={nextStatus === "INACTIVE"}
+          isPending={statusMutation.isPending}
+          closeOnConfirm={false}
+          {...(statusMutation.error
+            ? { error: statusMutation.error.message }
+            : {})}
+          onConfirm={() => statusMutation.mutate(nextStatus)}
         />
       </div>
     );
@@ -124,7 +197,8 @@ export function CompanyOnboardingPage() {
           <CardTitle>Company and administrator</CardTitle>
           <CardDescription>
             An administrator account is created in an inactive state and the
-            backend manages its setup flow.
+            backend environment is responsible for setup delivery. This frontend
+            never displays setup tokens.
           </CardDescription>
         </CardHeader>
         <CardContent>

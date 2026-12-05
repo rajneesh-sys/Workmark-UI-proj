@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Building2, LoaderCircle, Save } from "lucide-react";
 import {
@@ -12,6 +13,7 @@ import {
 } from "../../components/ui/Card";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
+import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { Input } from "../../components/ui/Input";
@@ -28,13 +30,28 @@ const companySchema = z.object({
   email: z.string().trim().pipe(z.email().max(254)),
   phone: z.string().trim().max(40),
   address: z.string().trim().max(500),
-  timeZoneId: z.string().trim().min(1).max(100),
+  timeZoneId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .refine((value) => {
+      try {
+        new Intl.DateTimeFormat("en-US", { timeZone: value });
+        return true;
+      } catch {
+        return false;
+      }
+    }, "Enter a valid IANA timezone identifier."),
 });
 
 type CompanyFormValues = z.infer<typeof companySchema>;
 
 function CompanyProfileForm({ values }: { values: CompanyFormValues }) {
   const queryClient = useQueryClient();
+  const [confirmingTimeZone, setConfirmingTimeZone] = useState(false);
+  const [pendingRequest, setPendingRequest] =
+    useState<CompanyUpdateRequest | null>(null);
   const form = useForm<CompanyFormValues>({
     resolver: zodResolver(companySchema),
     defaultValues: values,
@@ -42,19 +59,34 @@ function CompanyProfileForm({ values }: { values: CompanyFormValues }) {
   const mutation = useMutation({
     mutationFn: (request: CompanyUpdateRequest) => updateMyCompany(request),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.company.current,
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.company.current,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.attendance.all,
+        }),
+      ]);
+      setConfirmingTimeZone(false);
+      setPendingRequest(null);
     },
+    retry: false,
+  });
+  const makeRequest = (value: CompanyFormValues): CompanyUpdateRequest => ({
+    companyName: value.companyName,
+    email: value.email,
+    phone: value.phone || null,
+    address: value.address || null,
+    timeZoneId: value.timeZoneId,
   });
   const onSubmit = form.handleSubmit((value) => {
-    mutation.mutate({
-      companyName: value.companyName,
-      email: value.email,
-      phone: value.phone || null,
-      address: value.address || null,
-      timeZoneId: value.timeZoneId,
-    });
+    const request = makeRequest(value);
+    if (value.timeZoneId !== values.timeZoneId) {
+      setPendingRequest(request);
+      setConfirmingTimeZone(true);
+      return;
+    }
+    mutation.mutate(request);
   });
 
   return (
@@ -62,7 +94,7 @@ function CompanyProfileForm({ values }: { values: CompanyFormValues }) {
       className="feature-form feature-form--single"
       onSubmit={(event) => void onSubmit(event)}
     >
-      {mutation.isError ? (
+      {mutation.isError && !confirmingTimeZone ? (
         <p className="form-alert" role="alert">
           {mutation.error.message}
         </p>
@@ -112,7 +144,7 @@ function CompanyProfileForm({ values }: { values: CompanyFormValues }) {
           aria-describedby="company-time-zone-help"
         />
         <small id="company-time-zone-help">
-          Use an IANA timezone identifier. The backend validates this value.
+          Use a valid IANA timezone identifier, for example America/New_York.
         </small>
         {form.formState.errors.timeZoneId?.message ? (
           <span className="field-error">
@@ -130,6 +162,22 @@ function CompanyProfileForm({ values }: { values: CompanyFormValues }) {
           {mutation.isPending ? "Saving…" : "Save company profile"}
         </Button>
       </div>
+      <ConfirmationDialog
+        open={confirmingTimeZone}
+        onOpenChange={(open) => {
+          setConfirmingTimeZone(open);
+          if (!open) setPendingRequest(null);
+        }}
+        title="Change the company time zone?"
+        description="Attendance dates will use the new company time zone going forward. Historical attendance records and stored timestamps will not be rewritten."
+        confirmLabel={mutation.isPending ? "Saving…" : "Confirm time zone"}
+        isPending={mutation.isPending}
+        closeOnConfirm={false}
+        {...(mutation.error ? { error: mutation.error.message } : {})}
+        onConfirm={() => {
+          if (pendingRequest) mutation.mutate(pendingRequest);
+        }}
+      />
     </form>
   );
 }

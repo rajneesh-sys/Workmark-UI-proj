@@ -17,16 +17,25 @@ import { ErrorState } from "../../components/ui/ErrorState";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { queryKeys } from "../../services/query/query-keys";
 import { UserRole } from "../../types/auth";
+import type { AuthUserView } from "../../types/api";
 import { useAuth } from "../auth/AuthProvider";
 import { getDepartment } from "../departments/departments-api";
 import { getEmployee, updateEmployeeStatus } from "./employees-api";
 import { formatDate } from "../dashboard/dashboard-utils";
+import { createEmployeeAccount } from "../accounts/accounts-api";
 
 export function EmployeeDetailPage() {
   const { employeeId } = useParams();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+  const [confirmingAccountFor, setConfirmingAccountFor] = useState<
+    string | null
+  >(null);
+  const [createdAccount, setCreatedAccount] = useState<{
+    employeeId: string;
+    user: AuthUserView;
+  } | null>(null);
   const canManage =
     user?.role === UserRole.CompanyAdmin || user?.role === UserRole.HR;
   const employeeQuery = useQuery({
@@ -59,8 +68,23 @@ export function EmployeeDetailPage() {
         }),
       ]);
     },
+    retry: false,
+  });
+  const accountMutation = useMutation({
+    mutationFn: (id: string) => createEmployeeAccount(id),
+    retry: false,
+    onSuccess: (account, id) => {
+      setCreatedAccount({ employeeId: id, user: account });
+      setConfirmingAccountFor(null);
+    },
   });
   const employee = employeeQuery.data;
+  const confirmingAccount =
+    employeeId !== undefined && confirmingAccountFor === employeeId;
+  const employeeCreatedAccount =
+    createdAccount && createdAccount.employeeId === employee?.id
+      ? createdAccount.user
+      : null;
   const nextStatus = employee?.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
 
   if (!employeeId) {
@@ -191,6 +215,41 @@ export function EmployeeDetailPage() {
                   account-administration workflow.
                 </p>
               ) : null}
+              {canManage && employee.status === "ACTIVE" ? (
+                <div className="employee-account-action">
+                  {employeeCreatedAccount ? (
+                    <p className="dashboard-note" role="status">
+                      Login account {employeeCreatedAccount.email} was created
+                      with the Employee role. Account setup must be completed
+                      through the backend environment's configured delivery
+                      process; setup tokens are not displayed here.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="dashboard-note">
+                        Employee profile creation does not create login access.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          accountMutation.reset();
+                          setConfirmingAccountFor(employee.id);
+                        }}
+                      >
+                        Create employee login
+                      </Button>
+                    </>
+                  )}
+                  {accountMutation.isError &&
+                  accountMutation.variables === employee.id &&
+                  !confirmingAccount ? (
+                    <p className="form-alert" role="alert">
+                      {accountMutation.error.message}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </>
           ) : (
             <EmptyState
@@ -225,6 +284,26 @@ export function EmployeeDetailPage() {
           }
           destructive={nextStatus === "INACTIVE"}
           onConfirm={() => statusMutation.mutate(nextStatus)}
+        />
+      ) : null}
+      {employee && canManage && employee.status === "ACTIVE" ? (
+        <ConfirmationDialog
+          open={confirmingAccount}
+          onOpenChange={(open) =>
+            setConfirmingAccountFor(open ? employee.id : null)
+          }
+          title="Create employee login?"
+          description={`Create an Employee login for ${employee.email}. The backend will verify that the employee is still active and that the email is not already in use.`}
+          confirmLabel={
+            accountMutation.isPending ? "Creating…" : "Create login"
+          }
+          isPending={accountMutation.isPending}
+          closeOnConfirm={false}
+          {...(accountMutation.isError &&
+          accountMutation.variables === employee.id
+            ? { error: accountMutation.error.message }
+            : {})}
+          onConfirm={() => accountMutation.mutate(employee.id)}
         />
       ) : null}
     </div>

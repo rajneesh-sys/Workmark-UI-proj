@@ -3,11 +3,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../../services/query/query-client";
-import { registerCompany } from "./companies-api";
+import { registerCompany, updateCompanyStatus } from "./companies-api";
 import { CompanyOnboardingPage } from "./CompanyOnboardingPage";
 
 vi.mock("./companies-api", () => ({
   registerCompany: vi.fn(),
+  updateCompanyStatus: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -19,6 +20,17 @@ beforeEach(() => {
     companyAdminId: "admin-1",
     companyAdminEmail: "admin@northwind.test",
     passwordSetupToken: "test-setup-token",
+  });
+  vi.mocked(updateCompanyStatus).mockResolvedValue({
+    id: "company-1",
+    companyName: "Northwind Studio",
+    email: "hello@northwind.test",
+    phone: null,
+    address: null,
+    timeZoneId: "UTC",
+    status: "INACTIVE",
+    createdAt: "2025-01-01T00:00:00Z",
+    updatedAt: "2025-01-01T00:00:00Z",
   });
 });
 
@@ -59,5 +71,44 @@ describe("Super Admin company onboarding", () => {
     });
     expect(await screen.findByText("Company created")).toBeVisible();
     expect(screen.queryByText("test-setup-token")).toBeNull();
+  });
+
+  it("changes status only for the company returned by onboarding after confirmation", async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CompanyOnboardingPage />
+      </QueryClientProvider>,
+    );
+
+    await user.type(screen.getByLabelText("Company name"), "Northwind Studio");
+    await user.type(
+      screen.getByLabelText("Company email"),
+      "hello@northwind.test",
+    );
+    await user.type(screen.getByLabelText("Administrator name"), "Morgan Reed");
+    await user.type(
+      screen.getByLabelText("Administrator email"),
+      "admin@northwind.test",
+    );
+    await user.click(screen.getByRole("button", { name: "Create company" }));
+    await screen.findByText("Company created");
+
+    await user.click(
+      screen.getByRole("button", { name: "Deactivate company" }),
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "Deactivate this company?",
+      }),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Deactivate company" }),
+    );
+
+    await waitFor(() => {
+      expect(updateCompanyStatus).toHaveBeenCalledWith("company-1", "INACTIVE");
+    });
+    expect(await screen.findByText("INACTIVE")).toBeVisible();
   });
 });

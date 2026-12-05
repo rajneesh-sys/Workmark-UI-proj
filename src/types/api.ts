@@ -39,6 +39,23 @@ export interface AuthUserView {
   role: UserRole;
 }
 
+export type CompanyAccountRequest =
+  | {
+      role: "HR";
+      displayName: string;
+      email: string;
+    }
+  | {
+      role: "MANAGER";
+      employeeId: string;
+      email: string;
+    };
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface LoginRequest {
   email: string;
   password: string;

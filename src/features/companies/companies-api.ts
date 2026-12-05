@@ -25,6 +25,18 @@ export async function updateMyCompany(
   return response.data.data;
 }
 
+export async function updateCompanyStatus(
+  id: string,
+  status: CompanyView["status"],
+): Promise<CompanyView> {
+  const response = await apiClient.patch<ApiResponse<CompanyView>>(
+    `/companies/${encodeURIComponent(id)}/status`,
+    null,
+    { params: { status } },
+  );
+  return response.data.data;
+}
+
 export async function registerCompany(
   request: CompanyRegistrationRequest,
 ): Promise<CompanyOnboardingResponse> {

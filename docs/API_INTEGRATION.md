@@ -16,29 +16,44 @@ Backend routes are under `/api/v1`. Detailed endpoint paths, roles, validation, 
 
 The auth service uses only verified backend endpoints:
 
-| Method and path (relative to `/api/v1`) | Contract                                                     |
-| --------------------------------------- | ------------------------------------------------------------ |
-| `POST /auth/login`                      | `{ email, password }` → `ApiResponse<AuthResponse>`          |
-| `GET /auth/me`                          | Authenticated current-user view with the backend role        |
-| `POST /auth/logout`                     | Authenticated; invalidates all access tokens for the account |
-| `POST /auth/password-reset/request`     | `{ email }` → generic HTTP 202 response                      |
-| `POST /auth/password-reset/confirm`     | `{ token, newPassword }` → no payload                        |
-| `POST /auth/activate`                   | `{ token, password }` → no payload                           |
+| Method and path (relative to `/api/v1`) | Contract                                                                                       |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `POST /auth/login`                      | `{ email, password }` → `ApiResponse<AuthResponse>`                                            |
+| `GET /auth/me`                          | Authenticated current-user view with the backend role                                          |
+| `POST /auth/logout`                     | Authenticated; invalidates all access tokens for the account                                   |
+| `POST /auth/password-reset/request`     | `{ email }` → generic HTTP 202 response                                                        |
+| `POST /auth/password-reset/confirm`     | `{ token, newPassword }` → no payload                                                          |
+| `POST /auth/activate`                   | `{ token, password }` → no payload                                                             |
+| `POST /auth/password`                   | `{ currentPassword, newPassword }` → no payload; invalidates all account tokens                |
+| `POST /auth/employee-account`           | `{ employeeId }` → account identity; Company Admin/HR only                                     |
+| `POST /auth/company-account`            | HR `{ role, displayName, email }` or Manager `{ role, employeeId, email }`; Company Admin only |
 
 ## Phase 3 business endpoints
 
 Feature services are under `src/features/*/*-api.ts`; API requests do not live in presentation components. Every endpoint is relative to the configured `/api/v1` prefix.
 
-| Feature                    | Endpoints used                                                                                                                                    | Role/scope behavior                                                                                                                                                                  |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Current company            | `GET /companies/me`, `PUT /companies/me`                                                                                                          | All tenant roles may read the authenticated company; only Company Admin may update it.                                                                                               |
-| Company onboarding         | `POST /companies`                                                                                                                                 | Super Admin only. Response setup tokens are not displayed or placed in URLs.                                                                                                         |
-| Employee management        | `GET /employees`, `GET /employees/{id}`, `GET /employees/me`, `POST /employees`, `PUT /employees/{id}`, `PATCH /employees/{id}/status?status=...` | Directory list/detail results are company-scoped for Admin/HR and direct-report-scoped for Manager. Employee self view uses `/employees/me`. Create/update/status are Admin/HR only. |
-| Departments                | `GET /departments`, `GET /departments/{id}`, `POST /departments`, `PUT /departments/{id}`, `DELETE /departments/{id}`                             | Company-scoped. Manager read only; Admin/HR may create/update/delete.                                                                                                                |
-| Employee dashboard         | `GET /leaves/mine`, `GET /leaves/balances/mine`, `GET /attendance/mine?from=&to=`                                                                 | Current employee only; no client-supplied employee ID.                                                                                                                               |
-| Manager/Admin/HR dashboard | `GET /employees`, `GET /leaves/pending`, `GET /attendance/daily?date=`                                                                            | Manager scope is enforced by backend services; Admin/HR endpoints are company-scoped. These dashboard panels are read only.                                                          |
+| Feature                    | Endpoints used                                                                                                                                    | Role/scope behavior                                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Company onboarding/status  | `POST /companies`, `PATCH /companies/{id}/status?status=...`                                                                                      | Super Admin only. Status changes are limited to the company ID returned by the just-completed onboarding operation; no directory or arbitrary ID entry is provided. Setup tokens are not displayed. |
+| Company profile            | `GET /companies/me`, `PUT /companies/me`                                                                                                          | All tenant roles may read the authenticated company; only Company Admin may update it. Timezone changes require confirmation and invalidate company/attendance caches.                              |
+| Account settings           | `GET /auth/me`, `POST /auth/password`                                                                                                             | All authenticated roles; successful password change clears the memory session and query cache because backend tokens are invalidated.                                                               |
+| Account provisioning       | `POST /auth/employee-account`, `POST /auth/company-account`                                                                                       | Company Admin/HR create Employee accounts; Company Admin alone creates HR/Manager accounts. Setup-token fields are removed from parsed client results.                                              |
+| Employee management        | `GET /employees`, `GET /employees/{id}`, `GET /employees/me`, `POST /employees`, `PUT /employees/{id}`, `PATCH /employees/{id}/status?status=...` | Directory list/detail results are company-scoped for Admin/HR and direct-report-scoped for Manager. Employee self view uses `/employees/me`. Create/update/status are Admin/HR only.                |
+| Departments                | `GET /departments`, `GET /departments/{id}`, `POST /departments`, `PUT /departments/{id}`, `DELETE /departments/{id}`                             | Company-scoped. Manager read only; Admin/HR may create/update/delete.                                                                                                                               |
+| Employee dashboard         | `GET /leaves/mine`, `GET /leaves/balances/mine`, `GET /attendance/mine?from=&to=`                                                                 | Current employee only; no client-supplied employee ID.                                                                                                                                              |
+| Manager/Admin/HR dashboard | `GET /employees`, `GET /leaves/pending`, `GET /attendance/daily?date=`                                                                            | Manager scope is enforced by backend services; Admin/HR endpoints are company-scoped. These dashboard panels are read only.                                                                         |
 
 Employee list search supports the audited `search` parameter and pagination/sort fields. Department list uses only supported pagination/sort parameters. The client does not send tenant IDs. Employee creation/update includes only the audited `EmployeeRequest` fields. Employee creation does not create a login account.
+
+Manager account provisioning reads active candidates from the existing
+`GET /employees` company-scoped, searchable, paginated response. It sends the
+selected employee ID and email to the backend, which rechecks active status,
+tenant membership, and email. HR account creation accepts only the exact
+backend role/name/email fields. The frontend does not show account status,
+reactivation, invitation resend/history, or an account directory: no
+account-list/detail/status endpoint exists. The onboarding status action uses
+only the company ID returned by `POST /companies`; it does not enable company
+listing.
 
 ## Phase 4 leave endpoints
 

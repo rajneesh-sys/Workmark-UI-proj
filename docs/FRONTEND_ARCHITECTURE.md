@@ -15,8 +15,9 @@ main.tsx
 ```
 
 The app implements the authentication foundation, role-specific dashboards,
-supported company/employee/department pages, Phase 4 leave workflows, and
-audited Phase 5 attendance workflows.
+supported company/employee/department pages, Phase 4 leave workflows, audited
+Phase 5 attendance workflows, and selective Phase 6 account/administration
+operations.
 
 ## Source organization
 
@@ -28,8 +29,9 @@ src/
     ui/                Reusable shadcn/ui-style primitives (Radix + Tailwind)
   config/              Environment and audited role-aware navigation config
   features/
+    accounts/          Current account, password change, and Company Admin provisioning
     auth/              Auth pages, API contracts, in-memory session, guards and permissions
-    companies/         Current-company profile and Super Admin onboarding
+    companies/         Current-company profile and Super Admin onboarding/status
     dashboard/         Five role-specific, API-backed dashboards and read-only panels
     departments/       Company-scoped department listing and Admin/HR CRUD
     employees/         Directory, details, Admin/HR CRUD, and manager-scoped reads
@@ -62,9 +64,19 @@ scaffold guessed APIs merely to match a directory tree.
 
 `ProtectedRoute` requires a memory session, `PublicRoute` keeps signed-in users out of public auth routes, and `PermissionGuard` checks explicit audited role sets. Successful login uses the backend `user.role` to enter `/workspace`, which dispatches to the corresponding role dashboard. Five role values are defined: `SUPER_ADMIN`, `COMPANY_ADMIN`, `HR`, `MANAGER`, and `EMPLOYEE`.
 
-HR is not equivalent to Company Admin: HR may maintain employee/department records but cannot update the company profile. Manager employee, leave, and attendance results are scoped by backend services to authorized direct reports. Employee self-service data uses self endpoints and does not accept a client-supplied employee ID. Super Admin can onboard companies, but company list/history and general analytics/reporting APIs are absent; the dashboard states these gaps rather than fabricating data.
+HR is not equivalent to Company Admin: HR may create employee accounts but cannot create HR/Manager accounts, reactivate accounts, or update the company profile. Company Admin alone may provision HR/Manager accounts. Manager employee, leave, and attendance results are scoped by backend services to authorized direct reports. Employee self-service data uses self endpoints and does not accept a client-supplied employee ID. Super Admin can onboard companies and change the status of the company returned from onboarding, but company list/history and general analytics/reporting APIs are absent; the dashboard states these gaps rather than fabricating data.
 
-The `/leave` and `/attendance` routes are tenant-role guarded. Leave dispatches
+The shared `/account` route obtains identity from `/auth/me` and supports the
+verified password-change endpoint. A successful password change invalidates
+all backend tokens, clears local authentication and query cache, and requires
+sign-in again. Account activation status, invitation history/resend, and
+account reactivation are not presented because the backend has no account
+lookup/status endpoint.
+
+The `/company/accounts` route is Company Admin-only, while employee login
+creation is available to Company Admin/HR from an active employee detail
+record. New account setup tokens are stripped by the API service. The
+`/leave` and `/attendance` routes are tenant-role guarded. Leave dispatches
 to employee self-service or a staff workspace. Attendance dispatches to
 employee self-service or scoped staff views; only Company Admin/HR can correct
 records or read correction history. Manager results are limited to authorized

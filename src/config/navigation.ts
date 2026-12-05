@@ -60,6 +60,12 @@ export const navigationItems: readonly NavigationItem[] = [
     roles: operationalRoles,
   },
   {
+    label: "User accounts",
+    href: "/company/accounts",
+    icon: UsersRound,
+    roles: [UserRole.CompanyAdmin],
+  },
+  {
     label: "Leave",
     href: "/leave",
     icon: CalendarDays,

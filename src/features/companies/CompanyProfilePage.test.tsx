@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -8,7 +8,7 @@ import { queryClient } from "../../services/query/query-client";
 import type { CompanyView } from "../../types/api";
 import { UserRole, type UserRole as Role } from "../../types/auth";
 import { AuthProvider, useAuth } from "../auth/AuthProvider";
-import { getMyCompany } from "./companies-api";
+import { getMyCompany, updateMyCompany } from "./companies-api";
 import { CompanyProfilePage } from "./CompanyProfilePage";
 
 vi.mock("./companies-api", () => ({
@@ -74,6 +74,11 @@ beforeEach(() => {
   queryClient.clear();
   vi.clearAllMocks();
   vi.mocked(getMyCompany).mockResolvedValue(company);
+  vi.mocked(updateMyCompany).mockResolvedValue({
+    ...company,
+    timeZoneId: "America/Los_Angeles",
+    updatedAt: "2025-01-02T00:00:00Z",
+  });
 });
 
 describe("company profile role permissions", () => {
@@ -102,5 +107,49 @@ describe("company profile role permissions", () => {
       screen.queryByRole("button", { name: "Save company profile" }),
     ).toBeNull();
     expect(screen.queryByLabelText("Company name")).toBeNull();
+  });
+
+  it("validates timezone values and confirms a valid timezone change", async () => {
+    const user = userEvent.setup();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    renderProfile(UserRole.CompanyAdmin);
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+
+    const timeZone = await screen.findByLabelText("Company time zone");
+    await user.clear(timeZone);
+    await user.type(timeZone, "Not/AZone");
+    await user.click(
+      screen.getByRole("button", { name: "Save company profile" }),
+    );
+    expect(
+      await screen.findByText("Enter a valid IANA timezone identifier."),
+    ).toBeVisible();
+    expect(updateMyCompany).not.toHaveBeenCalled();
+
+    await user.clear(timeZone);
+    await user.type(timeZone, "America/Los_Angeles");
+    await user.click(
+      screen.getByRole("button", { name: "Save company profile" }),
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "Change the company time zone?",
+      }),
+    ).toBeVisible();
+    expect(updateMyCompany).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Confirm time zone" }));
+
+    await waitFor(() => {
+      expect(updateMyCompany).toHaveBeenCalledWith({
+        companyName: company.companyName,
+        email: company.email,
+        phone: null,
+        address: null,
+        timeZoneId: "America/Los_Angeles",
+      });
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ["attendance"],
+    });
   });
 });
