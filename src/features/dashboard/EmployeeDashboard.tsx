@@ -13,23 +13,21 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { DataTable, type DataTableColumn } from "../../components/ui/DataTable";
 import { queryKeys } from "../../services/query/query-keys";
 import type {
-  AttendanceView,
   EmployeeView,
   LeaveBalanceView,
   LeaveView,
 } from "../../types/api";
 import { getMyEmployee } from "../employees/employees-api";
 import { getMyCompany } from "../companies/companies-api";
-import {
-  listMyAttendance,
-  listMyLeaveBalances,
-  listMyLeaves,
-} from "./dashboard-api";
+import { listMyLeaveBalances, listMyLeaves } from "./dashboard-api";
+import { listMyAttendance } from "../attendance/attendance-api";
+import { getAttendanceColumns } from "../attendance/components/attendance-columns";
+import { isValidTimeZone } from "../attendance/attendance-utils";
 import { DashboardError, DashboardLoading } from "./DashboardQueryState";
 import { DashboardPage } from "./DashboardPage";
 import { DashboardStat } from "./DashboardStat";
 import { QuickAction } from "./QuickAction";
-import { formatDate, formatTime, getMonthDateRange } from "./dashboard-utils";
+import { formatDate, getMonthDateRange } from "./dashboard-utils";
 
 const leaveColumns: readonly DataTableColumn<LeaveView>[] = [
   {
@@ -66,29 +64,6 @@ const leaveColumns: readonly DataTableColumn<LeaveView>[] = [
         {leave.status}
       </Badge>
     ),
-  },
-];
-
-const attendanceColumns: readonly DataTableColumn<AttendanceView>[] = [
-  {
-    key: "date",
-    header: "Date",
-    render: (record) => formatDate(record.attendanceDate),
-  },
-  {
-    key: "check-in",
-    header: "Check in",
-    render: (record) => formatTime(record.checkInTime),
-  },
-  {
-    key: "check-out",
-    header: "Check out",
-    render: (record) => formatTime(record.checkOutTime),
-  },
-  {
-    key: "status",
-    header: "Status",
-    render: (record) => record.status.replaceAll("_", " "),
   },
 ];
 
@@ -134,9 +109,10 @@ export function EmployeeDashboard() {
     queryKey: queryKeys.leave.myBalances,
     queryFn: ({ signal }) => listMyLeaveBalances(signal),
   });
-  const dateRange = companyQuery.data
-    ? getMonthDateRange(companyQuery.data.timeZoneId)
-    : null;
+  const timeZoneId = companyQuery.data?.timeZoneId;
+  const validTimeZoneId =
+    timeZoneId && isValidTimeZone(timeZoneId) ? timeZoneId : null;
+  const dateRange = validTimeZoneId ? getMonthDateRange(validTimeZoneId) : null;
   const from = dateRange?.from;
   const to = dateRange?.to;
   const attendanceQuery = useQuery({
@@ -289,7 +265,14 @@ export function EmployeeDashboard() {
               error={companyQuery.error}
               onRetry={() => void companyQuery.refetch()}
             />
-          ) : !dateRange || attendanceQuery.isPending ? (
+          ) : companyQuery.isPending ? (
+            <DashboardLoading label="Loading attendance overview" />
+          ) : !dateRange ? (
+            <EmptyState
+              title="Attendance timezone unavailable"
+              description="Attendance date ranges require a valid company timezone."
+            />
+          ) : attendanceQuery.isPending ? (
             <DashboardLoading label="Loading attendance overview" />
           ) : attendanceQuery.isError ? (
             <DashboardError
@@ -304,7 +287,7 @@ export function EmployeeDashboard() {
           ) : (
             <DataTable
               caption="Attendance records for this month"
-              columns={attendanceColumns}
+              columns={getAttendanceColumns(validTimeZoneId ?? "UTC")}
               rows={attendanceQuery.data.content}
               getRowKey={(record) => record.id}
             />

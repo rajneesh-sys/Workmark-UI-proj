@@ -19,12 +19,14 @@ import { getMyCompany } from "../companies/companies-api";
 import { listDepartments } from "../departments/departments-api";
 import { getMyEmployee, listEmployees } from "../employees/employees-api";
 import {
-  listDailyAttendance,
-  listMyAttendance,
   listMyLeaveBalances,
   listMyLeaves,
   listPendingLeaves,
 } from "./dashboard-api";
+import {
+  listDailyAttendance,
+  listMyAttendance,
+} from "../attendance/attendance-api";
 import { RoleDashboardPage } from "./RoleDashboardPage";
 
 vi.mock("../companies/companies-api", () => ({
@@ -38,11 +40,13 @@ vi.mock("../employees/employees-api", () => ({
   listEmployees: vi.fn(),
 }));
 vi.mock("./dashboard-api", () => ({
-  listDailyAttendance: vi.fn(),
-  listMyAttendance: vi.fn(),
   listMyLeaveBalances: vi.fn(),
   listMyLeaves: vi.fn(),
   listPendingLeaves: vi.fn(),
+}));
+vi.mock("../attendance/attendance-api", () => ({
+  listDailyAttendance: vi.fn(),
+  listMyAttendance: vi.fn(),
 }));
 
 const company: CompanyView = {
@@ -238,4 +242,23 @@ describe("role-specific dashboards", () => {
       screen.getAllByRole("link", { name: /company profile/i })[0],
     ).toHaveAttribute("href", "/company/profile");
   });
+
+  it.each([UserRole.Employee, UserRole.Manager, UserRole.HR] as const)(
+    "shows an unavailable attendance state for an invalid timezone in %s",
+    async (role) => {
+      const user = userEvent.setup();
+      vi.mocked(getMyCompany).mockResolvedValue({
+        ...company,
+        timeZoneId: "Not/A_Timezone",
+      });
+      renderDashboard(role);
+      await user.click(
+        screen.getByRole("button", { name: "Start role session" }),
+      );
+
+      expect(
+        await screen.findByText("Attendance timezone unavailable"),
+      ).toBeVisible();
+    },
+  );
 });

@@ -46,5 +46,17 @@ export const queryKeys = {
       ["attendance", "list", filters] as const,
     mine: (filters: Readonly<Record<string, string | number | undefined>>) =>
       ["attendance", "mine", filters] as const,
+    daily: (filters: Readonly<Record<string, string | number | undefined>>) =>
+      ["attendance", "daily", filters] as const,
+    employee: (
+      employeeId: string,
+      filters: Readonly<Record<string, string | number | undefined>>,
+    ) => ["attendance", "employee", employeeId, filters] as const,
+    summary: (employeeId: string, year: number, month: number) =>
+      ["attendance", "summary", employeeId, year, month] as const,
+    corrections: (
+      attendanceId: string,
+      filters: Readonly<Record<string, string | number | undefined>>,
+    ) => ["attendance", "corrections", attendanceId, filters] as const,
   },
 } as const;

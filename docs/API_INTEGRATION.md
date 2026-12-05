@@ -66,6 +66,30 @@ request GET, or calendar endpoint exists. See
 [the verified leave contract audit](./LEAVE_MANAGEMENT_AUDIT.md) for request
 fields, transitions, and known gaps.
 
+## Phase 5 attendance endpoints
+
+The attendance feature uses the shared Axios client and typed services in
+`src/features/attendance/attendance-api.ts`. Successful payloads are runtime
+validated against the audited envelope and DTOs. Read queries pass TanStack
+Query cancellation signals; check-in, check-out, and correction mutations do
+not retry automatically and invalidate attendance data after success. A 404
+or 409 from check-in/out also refreshes server state because those responses can
+indicate an already-changed attendance session.
+
+| Workflow                 | Endpoints used                                                                                                           | Role/scope behavior                                                                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Employee self-service    | `POST /attendance/check-in`, `POST /attendance/check-out`, `GET /attendance/mine`, `GET /attendance/summary/monthly`     | Check-in/out bodies omit `employeeId`; the backend resolves the authenticated employee. History uses only the authenticated employee.                          |
+| Daily records            | `GET /attendance/daily`                                                                                                  | Company Admin and HR receive company-scoped rows; Managers receive authorized direct-report rows. Daily responses contain recorded rows only.                  |
+| Employee history/actions | `GET /attendance/employee`, `GET /attendance/summary/monthly`, `POST /attendance/check-in`, `POST /attendance/check-out` | The chosen employee comes from the role-authorized employee directory. Backend authorization remains authoritative; Managers are restricted to direct reports. |
+| Corrections              | `POST /attendance/{id}/corrections`, `GET /attendance/{id}/corrections`                                                  | Company Admin and HR only. Corrections are saved with a required reason and immutable backend audit history.                                                   |
+
+Attendance dates use `YYYY-MM-DD`; timestamps are instants displayed in the
+company's IANA timezone. The interface does not infer absence from a missing
+daily row, calculate working-time policies, or expose unsupported filters.
+There is no dedicated open-session endpoint, so older open check-ins can only
+be confirmed by the backend on an action. See the [attendance contract audit](./ATTENDANCE_MANAGEMENT_AUDIT.md)
+for verified fields, status values, sorting, conflicts, and integration gaps.
+
 `login` validates the success envelope and response fields at runtime before the token or user enters application state. `/auth/me` returns a role, not granular permission claims; the client uses the audited role matrix for UX and does not infer extra permissions. Activation/reset pages read the action token from a `?token=` query parameter as a frontend callback convention; the backend does not define the email link format, so deployment/email templates must be coordinated.
 
 ## Errors and authorization

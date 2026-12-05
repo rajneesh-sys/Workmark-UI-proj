@@ -10,7 +10,10 @@ These are intentional backend/API boundaries, not missing frontend promises.
 - General dashboards, company/platform analytics, reports/exports, and a notification feed are unsupported by the backend. Current role dashboards use only returned employee, department, leave, attendance, and company records; no fake production numbers or activity are displayed.
 - Manager access is direct-report only. The frontend must never broaden returned data to company-wide scope.
 - Attendance summary is one employee and one month, not a company-wide analytics API.
-- Attendance check-in/out/correction workflows, account invitations, and broad company-lifecycle management remain outside the current frontend scope. Leave self-service, approvals, policy administration, and balance transactions now use the audited contracts described in [the leave implementation notes](./LEAVE_MANAGEMENT_IMPLEMENTATION.md).
+- There is no dedicated attendance open-session read endpoint. The UI checks recent company-date records, but older open sessions are confirmed only by the backend when an action is submitted; 404/409 responses trigger a refresh.
+- There is no employee attendance regularization, correction approval/cancellation, shift, schedule, attendance policy, department/status filtering, company-wide summary, or attendance report endpoint. Corrections are direct Company Admin/HR operations with immutable audit history.
+- Daily attendance returns recorded rows only. A missing row does not establish absence; only backend-returned monthly summary counts may be shown as absence totals.
+- Attendance timestamps are instants and rely on a valid company IANA timezone for display. If the timezone cannot be loaded, time-dependent attendance UI is withheld.
 - There is no `GET /leaves/{id}` endpoint or company-wide all-status leave request list. The frontend opens details from an authorized list result and loads status history separately; HR/Admin historical records are selected by employee.
 - There is no leave calendar endpoint or backend support for holidays, weekends, half-days, or partial-day requests. Leave duration is inclusive calendar days.
 - Leave types are fixed backend enums with no CRUD endpoint. The backend rejects nonzero carry-forward expiry and does not ledger unpaid leave.
@@ -24,7 +27,7 @@ These are intentional backend/API boundaries, not missing frontend promises.
 
 ## Foundation implementation boundaries
 
-- Attendance workflow routes remain placeholders. Leave pages are implemented but have not been claimed as live-integrated without testing against a running backend.
+- Leave and attendance pages use audited backend contracts but have not been claimed as live-integrated without testing against a running backend.
 - Employee, department, company profile, and onboarding operations have typed services, but live integration has not been claimed unless validated against a running backend.
 - The API client and typed DTOs are foundations; they do not prove a live backend connection.
 - Role guards affect UX only; server authorization remains mandatory.

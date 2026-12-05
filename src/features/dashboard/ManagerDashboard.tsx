@@ -12,14 +12,17 @@ import { Badge } from "../../components/ui/Badge";
 import { DataTable, type DataTableColumn } from "../../components/ui/DataTable";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { queryKeys } from "../../services/query/query-keys";
-import type { AttendanceView, EmployeeView, LeaveView } from "../../types/api";
+import type { EmployeeView, LeaveView } from "../../types/api";
 import { listEmployees } from "../employees/employees-api";
 import { getMyCompany } from "../companies/companies-api";
-import { listDailyAttendance, listPendingLeaves } from "./dashboard-api";
+import { listDailyAttendance } from "../attendance/attendance-api";
+import { getAttendanceColumns } from "../attendance/components/attendance-columns";
+import { isValidTimeZone } from "../attendance/attendance-utils";
+import { listPendingLeaves } from "./dashboard-api";
 import { DashboardError, DashboardLoading } from "./DashboardQueryState";
 import { DashboardPage } from "./DashboardPage";
 import { DashboardStat } from "./DashboardStat";
-import { formatDate, formatTime, getCompanyDate } from "./dashboard-utils";
+import { formatDate, getCompanyDate } from "./dashboard-utils";
 
 const employeeColumns: readonly DataTableColumn<EmployeeView>[] = [
   {
@@ -77,38 +80,16 @@ const leaveColumns: readonly DataTableColumn<LeaveView>[] = [
   },
 ];
 
-const attendanceColumns: readonly DataTableColumn<AttendanceView>[] = [
-  {
-    key: "date",
-    header: "Date",
-    render: (record) => formatDate(record.attendanceDate),
-  },
-  {
-    key: "check-in",
-    header: "Check in",
-    render: (record) => formatTime(record.checkInTime),
-  },
-  {
-    key: "check-out",
-    header: "Check out",
-    render: (record) => formatTime(record.checkOutTime),
-  },
-  {
-    key: "status",
-    header: "Status",
-    render: (record) => record.status.replaceAll("_", " "),
-  },
-];
-
 export function ManagerDashboard() {
   const companyQuery = useQuery({
     queryKey: queryKeys.company.current,
     queryFn: ({ signal }) => getMyCompany(signal),
     staleTime: 5 * 60_000,
   });
-  const today = companyQuery.data
-    ? getCompanyDate(companyQuery.data.timeZoneId)
-    : null;
+  const timeZoneId = companyQuery.data?.timeZoneId;
+  const validTimeZoneId =
+    timeZoneId && isValidTimeZone(timeZoneId) ? timeZoneId : null;
+  const today = validTimeZoneId ? getCompanyDate(validTimeZoneId) : null;
   const employeesQuery = useQuery({
     queryKey: queryKeys.employees.list({
       page: 0,
@@ -269,7 +250,14 @@ export function ManagerDashboard() {
               error={companyQuery.error}
               onRetry={() => void companyQuery.refetch()}
             />
-          ) : !today || attendanceQuery.isPending ? (
+          ) : companyQuery.isPending ? (
+            <DashboardLoading label="Loading team attendance" />
+          ) : !today ? (
+            <EmptyState
+              title="Attendance timezone unavailable"
+              description="Attendance dates require a valid company timezone."
+            />
+          ) : attendanceQuery.isPending ? (
             <DashboardLoading label="Loading team attendance" />
           ) : attendanceQuery.isError ? (
             <DashboardError
@@ -284,7 +272,7 @@ export function ManagerDashboard() {
           ) : (
             <DataTable
               caption="Team attendance today"
-              columns={attendanceColumns}
+              columns={getAttendanceColumns(validTimeZoneId ?? "UTC")}
               rows={attendanceQuery.data.content}
               getRowKey={(record) => record.id}
             />

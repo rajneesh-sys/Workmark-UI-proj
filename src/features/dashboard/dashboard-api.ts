@@ -1,7 +1,6 @@
 import { apiClient } from "../../services/api/api-client";
 import type {
   ApiResponse,
-  AttendanceView,
   LeaveBalanceView,
   LeaveView,
   PageResponse,
@@ -41,25 +40,5 @@ export async function listPendingLeaves(
     "/leaves/pending",
     { params, ...(signal ? { signal } : {}) },
   );
-  return response.data.data;
-}
-
-export async function listMyAttendance(
-  params: RecordListParams & { from: string; to: string },
-  signal?: AbortSignal,
-): Promise<PageResponse<AttendanceView>> {
-  const response = await apiClient.get<
-    ApiResponse<PageResponse<AttendanceView>>
-  >("/attendance/mine", { params, ...(signal ? { signal } : {}) });
-  return response.data.data;
-}
-
-export async function listDailyAttendance(
-  params: RecordListParams & { date: string },
-  signal?: AbortSignal,
-): Promise<PageResponse<AttendanceView>> {
-  const response = await apiClient.get<
-    ApiResponse<PageResponse<AttendanceView>>
-  >("/attendance/daily", { params, ...(signal ? { signal } : {}) });
   return response.data.data;
 }

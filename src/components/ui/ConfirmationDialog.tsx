@@ -15,6 +15,9 @@ interface ConfirmationDialogProps {
   confirmLabel?: string;
   onConfirm: () => void;
   destructive?: boolean;
+  isPending?: boolean;
+  closeOnConfirm?: boolean;
+  error?: string;
 }
 
 export function ConfirmationDialog({
@@ -25,6 +28,9 @@ export function ConfirmationDialog({
   confirmLabel = "Confirm",
   onConfirm,
   destructive = false,
+  isPending = false,
+  closeOnConfirm = true,
+  error,
 }: ConfirmationDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -33,10 +39,16 @@ export function ConfirmationDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {error ? (
+          <p className="form-alert" role="alert">
+            {error}
+          </p>
+        ) : null}
         <div className="dialog-actions">
           <Button
             type="button"
             variant="secondary"
+            disabled={isPending}
             onClick={() => onOpenChange(false)}
           >
             Cancel
@@ -44,9 +56,10 @@ export function ConfirmationDialog({
           <Button
             type="button"
             variant={destructive ? "danger" : "primary"}
+            disabled={isPending}
             onClick={() => {
               onConfirm();
-              onOpenChange(false);
+              if (closeOnConfirm) onOpenChange(false);
             }}
           >
             {confirmLabel}

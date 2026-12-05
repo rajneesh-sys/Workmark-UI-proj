@@ -209,11 +209,16 @@ export interface AttendanceView {
   companyId: string;
   employeeId: string;
   attendanceDate: string;
-  checkInTime: string | null;
+  checkInTime: string;
   checkOutTime: string | null;
   totalWorkingMinutes: number | null;
-  status: "PRESENT" | "ABSENT" | "HALF_DAY" | "LATE" | "ON_LEAVE";
+  status: AttendanceStatus;
 }
+
+export type KnownAttendanceStatus =
+  "PRESENT" | "ABSENT" | "HALF_DAY" | "LATE" | "ON_LEAVE";
+
+export type AttendanceStatus = KnownAttendanceStatus | (string & {});
 
 export interface AttendanceSummary {
   employeeId: string;
@@ -225,6 +230,33 @@ export interface AttendanceSummary {
   lateDays: number;
   onLeaveDays: number;
   totalWorkingMinutes: number;
+}
+
+export interface AttendanceCorrectionRequest {
+  attendanceDate: string;
+  checkInTime: string;
+  checkOutTime: string | null;
+  status: KnownAttendanceStatus;
+  reason: string;
+}
+
+export interface AttendanceCorrectionView {
+  id: string;
+  attendanceId: string;
+  employeeId: string;
+  correctedBy: string;
+  reason: string;
+  correctedAt: string;
+  originalAttendanceDate: string;
+  originalCheckInTime: string;
+  originalCheckOutTime: string | null;
+  originalWorkingMinutes: number | null;
+  originalStatus: AttendanceStatus;
+  correctedAttendanceDate: string;
+  correctedCheckInTime: string;
+  correctedCheckOutTime: string | null;
+  correctedWorkingMinutes: number | null;
+  correctedStatus: AttendanceStatus;
 }
 
 export type ApiData<T> = ApiResponse<T>;

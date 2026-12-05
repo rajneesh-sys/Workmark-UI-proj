@@ -15,6 +15,7 @@ import { EmployeeFormPage } from "../features/employees/EmployeeFormPage";
 import { DepartmentDirectoryPage } from "../features/departments/DepartmentDirectoryPage";
 import { CompanyOnboardingPage } from "../features/companies/CompanyOnboardingPage";
 import { CompanyProfilePage } from "../features/companies/CompanyProfilePage";
+import { AttendancePage } from "../features/attendance/pages/AttendancePage";
 import { SignInPage } from "../features/auth/SignInPage";
 import { ForgotPasswordPage } from "../features/auth/ForgotPasswordPage";
 import {
@@ -134,13 +135,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: "attendance",
-                element: (
-                  <PlaceholderPage
-                    eyebrow="Time and attendance"
-                    title="Attendance"
-                    description="Attendance records use backend timestamps and company timezone rules."
-                  />
-                ),
+                element: <AttendancePage />,
               },
             ],
           },

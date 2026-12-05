@@ -7,28 +7,29 @@ export function formatDate(value: string | null | undefined): string {
   }).format(date);
 }
 
-export function formatTime(value: string | null): string {
-  if (!value) return "—";
-  return value.slice(0, 5);
-}
-
-export function getCompanyDate(timeZoneId: string): string {
+export function getCompanyDate(
+  timeZoneId: string,
+  now: Date = new Date(),
+): string {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: timeZoneId,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(new Date());
+  }).formatToParts(now);
   const part = (type: "year" | "month" | "day") =>
     parts.find((value) => value.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
-export function getMonthDateRange(timeZoneId: string): {
+export function getMonthDateRange(
+  timeZoneId: string,
+  now: Date = new Date(),
+): {
   from: string;
   to: string;
 } {
-  const today = getCompanyDate(timeZoneId);
+  const today = getCompanyDate(timeZoneId, now);
   const [yearPart, monthPart] = today.split("-");
   const year = Number(yearPart);
   const month = Number(monthPart);

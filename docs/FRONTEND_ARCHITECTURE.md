@@ -14,7 +14,9 @@ main.tsx
         └── protected application shell
 ```
 
-The app implements the authentication foundation, role-specific dashboards, supported company/employee/department pages, and Phase 4 leave workflows. Attendance actions/corrections and other unsupported business workflows remain placeholders or read-only panels.
+The app implements the authentication foundation, role-specific dashboards,
+supported company/employee/department pages, Phase 4 leave workflows, and
+audited Phase 5 attendance workflows.
 
 ## Source organization
 
@@ -32,6 +34,7 @@ src/
     departments/       Company-scoped department listing and Admin/HR CRUD
     employees/         Directory, details, Admin/HR CRUD, and manager-scoped reads
     leaves/            Self-service, approvals, status history, policies, balances, and ledger
+    attendance/        Self-service, scoped daily/employee history, check-in/out, and HR/Admin corrections
   lib/                 Shared helpers
   services/
     api/               Axios instance, error normalization and token adapter
@@ -41,7 +44,8 @@ src/
   types/               Verified backend request/response types
 ```
 
-Attendance workflows, reports, notifications, and unsupported platform views remain deferred. Do not scaffold guessed APIs merely to match a directory tree.
+Reports, notifications, and unsupported platform views remain deferred. Do not
+scaffold guessed APIs merely to match a directory tree.
 
 ## UI and server state
 
@@ -50,6 +54,8 @@ Attendance workflows, reports, notifications, and unsupported platform views rem
 - `ApiResponse<T>` and `PageResponse<T>` model the audited backend envelope and pagination fields.
 - The Axios client is the sole HTTP configuration point. Mutations disable automatic retries and invalidate only affected query keys.
 - Leave DTOs are runtime-validated against the audited envelope and resource schemas. Mutations do not optimistically change leave state; successful changes and stale-state conflicts invalidate the shared leave query prefix, including dashboard reads.
+- Attendance responses are runtime-validated and use the shared attendance query key prefix. Mutations do not retry and invalidate attendance queries after success or a 404/409 state conflict.
+- Attendance dates are company-local and instants are formatted in the company timezone. Employee self-service uses `/attendance/mine` without an employee ID; staff selectors use employees returned by the backend's role-scoped directory. Missing daily rows are not absence data.
 - UI role checks use the backend role enum for navigation only. Every operation must handle backend authorization errors.
 
 ## Routing and roles
@@ -58,7 +64,12 @@ Attendance workflows, reports, notifications, and unsupported platform views rem
 
 HR is not equivalent to Company Admin: HR may maintain employee/department records but cannot update the company profile. Manager employee, leave, and attendance results are scoped by backend services to authorized direct reports. Employee self-service data uses self endpoints and does not accept a client-supplied employee ID. Super Admin can onboard companies, but company list/history and general analytics/reporting APIs are absent; the dashboard states these gaps rather than fabricating data.
 
-The `/leave` route is tenant-role guarded and dispatches to employee self-service or a staff workspace. Manager views use the backend's direct-report pending and employee-list scopes. Only HR and Company Admin see company policy and balance administration. The frontend hides unsupported actions for unknown request statuses and still relies on the backend for all final authorization and transition checks.
+The `/leave` and `/attendance` routes are tenant-role guarded. Leave dispatches
+to employee self-service or a staff workspace. Attendance dispatches to
+employee self-service or scoped staff views; only Company Admin/HR can correct
+records or read correction history. Manager results are limited to authorized
+direct reports by backend services. The frontend hides unsupported actions for
+unknown statuses and relies on the backend for final authorization.
 
 ## API/auth lifecycle
 
