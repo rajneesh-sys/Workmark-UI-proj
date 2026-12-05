@@ -1,0 +1,58 @@
+# WorkMark frontend
+
+The WorkMark frontend is a React + TypeScript application for the existing WorkMark backend. The Phase 1 foundation, Phase 2 authentication/authorization, and Phase 3 role dashboards and supported core administration pages build on the same responsive shell and centralized API/query architecture.
+
+## Requirements
+
+- Node.js 22 (local validation uses Node 22.17)
+- npm 10+
+- Access to the WorkMark backend for live end-to-end integration checks
+
+## Setup
+
+```powershell
+npm install
+Copy-Item .env.example .env
+```
+
+Set `VITE_API_BASE_URL` in `.env` to the backend origin and API prefix for your environment, for example `http://localhost:8080/api/v1`. The value is not a secret. Do not put credentials, JWT signing keys, SMTP/database passwords, or other secrets in `VITE_*` variables.
+
+## Commands
+
+```powershell
+npm run dev
+npm run lint
+npm run typecheck
+npm run format:check
+npm run test
+npm run e2e
+npm run build
+```
+
+`npm run e2e` launches the Vite development server and runs Playwright in Chromium. Install the browser once with `npx playwright install chromium` if it is not already available.
+
+## Current implementation
+
+- React, TypeScript strict mode, Vite, Tailwind CSS v4 and shadcn/ui-compatible components using Radix UI primitives.
+- React Router route groups with protected/public routing, five-role dashboard dispatch, and role-guarded employee/department/company pages.
+- Role-aware navigation built from the backend's five exact roles: Super Admin, Company Admin, HR, Manager, and Employee. HR is distinct from Company Admin.
+- Axios client with centralized base URL, timeout, in-memory bearer-token injection, safe API errors, cancellation support through Axios request signals, and terminal 401 session clearing.
+- TanStack Query client and centralized resource query keys.
+- Authentication services use the audited `/auth/login`, `/auth/me`, `/auth/logout`, `/auth/password-reset/request`, `/auth/password-reset/confirm`, and `/auth/activate` contracts. No refresh flow is implemented.
+- Five API-backed role dashboards. Employee data uses self endpoints; manager data uses endpoints whose results the backend scopes to authorized direct reports; HR and Company Admin views remain separate.
+- Supported employee directory, details, create/update/status operations, company-scoped department management, company profile view/update for Company Admin, and Super Admin company onboarding.
+- Dashboards use only returned API data. The frontend does not show general analytics, fake statistics, fabricated activity, company lists, or company status history.
+- Shared accessible form, table, dialog, dropdown, tooltip, status, loading, empty, error, and toast primitives.
+- Vitest + React Testing Library unit tests and Playwright browser smoke tests.
+
+## Security and backend boundaries
+
+The backend remains authoritative for authorization and tenant scope. Manager employee, leave, and attendance data is limited by backend service scope; frontend guards only shape navigation and UX. HR does not inherit Company Admin-only company-profile editing.
+
+The backend uses Bearer access tokens and has no refresh-token endpoint or HttpOnly-cookie contract. Access tokens remain in memory; reloading the page ends the session and requires sign-in again. Password-reset confirmation remains development-only until backend request-binding validation is independently verified with controller/API regression tests; client validation is not a security fix. See [known limitations](./docs/KNOWN_LIMITATIONS.md).
+
+The Phase 0 backend audit is in `docs/`. Read [frontend architecture](./docs/FRONTEND_ARCHITECTURE.md), [API integration](./docs/API_INTEGRATION.md), [known limitations](./docs/KNOWN_LIMITATIONS.md), and [authentication implementation](./docs/AUTHENTICATION_IMPLEMENTATION.md) before extending these areas.
+
+## Repository status
+
+This working directory was not initialized as a Git repository at the start of Phase 1. Initialize/connect it to the designated frontend GitHub repository through the approved repository workflow before committing or publishing.

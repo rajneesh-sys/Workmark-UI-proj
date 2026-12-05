@@ -1,0 +1,63 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { queryClient } from "../../services/query/query-client";
+import { registerCompany } from "./companies-api";
+import { CompanyOnboardingPage } from "./CompanyOnboardingPage";
+
+vi.mock("./companies-api", () => ({
+  registerCompany: vi.fn(),
+}));
+
+beforeEach(() => {
+  queryClient.clear();
+  vi.clearAllMocks();
+  vi.mocked(registerCompany).mockResolvedValue({
+    companyId: "company-1",
+    companyName: "Northwind Studio",
+    companyAdminId: "admin-1",
+    companyAdminEmail: "admin@northwind.test",
+    passwordSetupToken: "test-setup-token",
+  });
+});
+
+describe("Super Admin company onboarding", () => {
+  it("submits the audited registration DTO without exposing the setup token", async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CompanyOnboardingPage />
+      </QueryClientProvider>,
+    );
+
+    await user.type(screen.getByLabelText("Company name"), "Northwind Studio");
+    await user.type(
+      screen.getByLabelText("Company email"),
+      "hello@northwind.test",
+    );
+    await user.type(screen.getByLabelText("Administrator name"), "Morgan Reed");
+    await user.type(
+      screen.getByLabelText("Administrator email"),
+      "admin@northwind.test",
+    );
+    fireEvent.change(screen.getByLabelText("Address (optional)"), {
+      target: { value: "1 Market Street" },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Create company" }));
+
+    await waitFor(() => {
+      expect(registerCompany).toHaveBeenCalledWith({
+        companyName: "Northwind Studio",
+        companyEmail: "hello@northwind.test",
+        phone: null,
+        address: "1 Market Street",
+        adminName: "Morgan Reed",
+        adminEmail: "admin@northwind.test",
+      });
+    });
+    expect(await screen.findByText("Company created")).toBeVisible();
+    expect(screen.queryByText("test-setup-token")).toBeNull();
+  });
+});

@@ -1,0 +1,33 @@
+export const queryKeys = {
+  currentUser: ["auth", "me"] as const,
+  company: {
+    current: ["company", "current"] as const,
+  },
+  employees: {
+    all: ["employees"] as const,
+    list: (filters: Readonly<Record<string, string | number | undefined>>) =>
+      ["employees", "list", filters] as const,
+    detail: (id: string) => ["employees", "detail", id] as const,
+    me: ["employees", "me"] as const,
+  },
+  departments: {
+    all: ["departments"] as const,
+    list: (filters: Readonly<Record<string, string | number | undefined>>) =>
+      ["departments", "list", filters] as const,
+    detail: (id: string) => ["departments", "detail", id] as const,
+  },
+  leave: {
+    all: ["leave"] as const,
+    list: (filters: Readonly<Record<string, string | number | undefined>>) =>
+      ["leave", "list", filters] as const,
+    detail: (id: string) => ["leave", "detail", id] as const,
+    myBalances: ["leave", "my-balances"] as const,
+  },
+  attendance: {
+    all: ["attendance"] as const,
+    list: (filters: Readonly<Record<string, string | number | undefined>>) =>
+      ["attendance", "list", filters] as const,
+    mine: (filters: Readonly<Record<string, string | number | undefined>>) =>
+      ["attendance", "mine", filters] as const,
+  },
+} as const;

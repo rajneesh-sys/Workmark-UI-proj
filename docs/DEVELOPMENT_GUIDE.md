@@ -1,0 +1,40 @@
+# Development guide
+
+## Local setup
+
+1. Use Node.js 22 and npm 10 or later.
+2. Run `npm install`.
+3. Copy `.env.example` to `.env`; set `VITE_API_BASE_URL` only when connecting to a backend.
+4. Run `npm run dev`.
+
+The Vite development server can start without the backend because Phase 1 screens are placeholders and make no API calls.
+
+## Validation commands
+
+- `npm run lint` — ESLint flat configuration.
+- `npm run typecheck` — strict TypeScript project checks.
+- `npm run test` — Vitest + React Testing Library tests.
+- `npm run build` — TypeScript checks and optimized Vite production output.
+- `npm run e2e` — Playwright browser smoke test, starts Vite on port 4173.
+
+Install Playwright's browser once with `npx playwright install chromium` when needed. CI installs Chromium and runs unit tests and browser smoke separately.
+
+## Conventions
+
+- Keep work feature-scoped and components small. Shared presentation pieces go in `components/ui`; shared layout in `components/layout`.
+- Use `apiClient` only; no direct `fetch`/additional Axios clients for backend calls.
+- Keep server state in TanStack Query and local UI state in React/component state.
+- Use exact role names in contracts and centralized navigation/permission mappings.
+- Never infer tenant scope from a route, request parameter, or local user data.
+- Do not add fake API fallbacks, seed data, dashboards, analytics or unsupported routes.
+- Forms use React Hook Form and Zod for client-side usability checks; backend remains authoritative.
+- Never log or persist bearer tokens, credentials, or action tokens. Activation/reset action tokens are accepted only from the documented frontend callback query parameter and are never treated as bearer credentials.
+- Do not amend the Phase 0 audit to claim a missing API exists. Update integration-gap documentation only when backend contracts change.
+
+## CI
+
+`.github/workflows/ci.yml` runs `npm ci`, lint, typecheck, unit tests, production build, and Playwright smoke tests on pushes to `main` and pull requests.
+
+## Repository workflow
+
+This initial working directory had no `.git` metadata. Connect it to the approved frontend repository before committing changes; do not initialize or push to an unverified remote.
