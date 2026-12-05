@@ -38,8 +38,14 @@ const resetRequestResponseSchema = z.object({
   developmentToken: z.string().nullable().optional(),
 });
 
+const publicRequest = { headers: { Authorization: false } } as const;
+
 export async function login(credentials: LoginRequest): Promise<AuthResponse> {
-  const response = await apiClient.post<unknown>("/auth/login", credentials);
+  const response = await apiClient.post<unknown>(
+    "/auth/login",
+    credentials,
+    publicRequest,
+  );
   return parseResponse(successEnvelopeSchema(authResponseSchema), response.data)
     .data;
 }
@@ -62,9 +68,8 @@ export async function logout(): Promise<void> {
 export async function requestPasswordReset(email: string): Promise<void> {
   const response = await apiClient.post<unknown>(
     "/auth/password-reset/request",
-    {
-      email,
-    },
+    { email },
+    publicRequest,
   );
   parseResponse(
     successEnvelopeSchema(resetRequestResponseSchema),
@@ -76,10 +81,11 @@ export async function activateAccount(
   token: string,
   password: string,
 ): Promise<void> {
-  const response = await apiClient.post<unknown>("/auth/activate", {
-    token,
-    password,
-  });
+  const response = await apiClient.post<unknown>(
+    "/auth/activate",
+    { token, password },
+    publicRequest,
+  );
   parseResponse(successEnvelopeSchema(z.null()), response.data);
 }
 
@@ -90,6 +96,7 @@ export async function confirmPasswordReset(
   const response = await apiClient.post<unknown>(
     "/auth/password-reset/confirm",
     { token, newPassword },
+    publicRequest,
   );
   parseResponse(successEnvelopeSchema(z.null()), response.data);
 }

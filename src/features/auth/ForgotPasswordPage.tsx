@@ -1,11 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { requestPasswordReset } from "../../services/api/auth-api";
+import { ApiError } from "../../services/api/ApiError";
 import { getAuthErrorMessage } from "./auth-errors";
 import { AuthPageLayout } from "./AuthPageLayout";
 import { emailSchema, type EmailFormValues } from "./login-schema";
@@ -14,7 +16,25 @@ const genericSuccess =
   "If an eligible account matches that email, password-reset instructions will be sent.";
 
 export function ForgotPasswordPage() {
-  const mutation = useMutation({ mutationFn: requestPasswordReset });
+  const mutation = useMutation({
+    mutationFn: requestPasswordReset,
+    retry: false,
+  });
+  const submitting = useRef(false);
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const remainingSeconds = retryAt
+    ? Math.max(0, Math.ceil((retryAt - now) / 1000))
+    : 0;
+  useEffect(() => {
+    if (!retryAt) return;
+    const timer = window.setInterval(() => {
+      const currentTime = Date.now();
+      setNow(currentTime);
+      if (currentTime >= retryAt) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
   const {
     register,
     handleSubmit,
@@ -24,14 +44,23 @@ export function ForgotPasswordPage() {
     defaultValues: { email: "" },
   });
 
-  const onSubmit = handleSubmit(async ({ email }) => {
+  const onSubmit = async ({ email }: EmailFormValues) => {
+    if (submitting.current || (retryAt !== null && Date.now() < retryAt))
+      return;
+    submitting.current = true;
     mutation.reset();
     try {
       await mutation.mutateAsync(email);
-    } catch {
-      // The mutation error is rendered below with a safe, normalized message.
+      setRetryAt(null);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 429) {
+        setNow(Date.now());
+        setRetryAt(error.retryAt);
+      }
+    } finally {
+      submitting.current = false;
     }
-  });
+  };
 
   return (
     <AuthPageLayout
@@ -39,7 +68,11 @@ export function ForgotPasswordPage() {
       title="Forgot your password?"
       description="Enter your work email and, if the account is eligible, we’ll send password-reset instructions."
     >
-      <form className="auth-form" onSubmit={onSubmit} noValidate>
+      <form
+        className="auth-form"
+        onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+        noValidate
+      >
         <div className="form-field">
           <label className="form-field__label" htmlFor="recovery-email">
             Email address
@@ -60,9 +93,14 @@ export function ForgotPasswordPage() {
           ) : null}
         </div>
         {mutation.isSuccess ? (
-          <p className="auth-form__message" role="status">
-            {genericSuccess}
-          </p>
+          <div className="auth-form__message" role="status">
+            <p>{genericSuccess}</p>
+            <p>
+              Check your inbox and spam folder. If you already requested a
+              reset, use the existing unexpired instructions; repeated requests
+              may be limited.
+            </p>
+          </div>
         ) : null}
         {mutation.error ? (
           <p
@@ -72,11 +110,16 @@ export function ForgotPasswordPage() {
             {getAuthErrorMessage(mutation.error)}
           </p>
         ) : null}
+        {remainingSeconds > 0 ? (
+          <p className="auth-form__message" role="status">
+            Try again in {remainingSeconds} seconds.
+          </p>
+        ) : null}
         <Button
           type="submit"
           size="lg"
           className="auth-form__submit"
-          disabled={mutation.isPending}
+          disabled={mutation.isPending || remainingSeconds > 0}
         >
           {mutation.isPending ? (
             <>
@@ -87,6 +130,8 @@ export function ForgotPasswordPage() {
               />
               Sending…
             </>
+          ) : mutation.isSuccess ? (
+            "Request instructions again"
           ) : (
             "Send instructions"
           )}

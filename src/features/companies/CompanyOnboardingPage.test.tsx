@@ -70,6 +70,9 @@ describe("Super Admin company onboarding", () => {
       });
     });
     expect(await screen.findByText("Company created")).toBeVisible();
+    expect(
+      screen.getByText(/delivery and activation status cannot be verified/i),
+    ).toBeVisible();
     expect(screen.queryByText("test-setup-token")).toBeNull();
   });
 

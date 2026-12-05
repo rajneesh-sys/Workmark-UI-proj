@@ -8,7 +8,12 @@ import { describe, expect, it, vi } from "vitest";
 import { environment } from "../../config/environment";
 import { getAccessToken, setAccessToken } from "./access-token";
 import { apiClient, UNAUTHORIZED_EVENT } from "./api-client";
-import { login } from "./auth-api";
+import {
+  activateAccount,
+  confirmPasswordReset,
+  login,
+  requestPasswordReset,
+} from "./auth-api";
 
 describe("central API client", () => {
   it("uses the configured base URL, JSON headers, and request timeout", () => {
@@ -193,6 +198,86 @@ describe("central API client", () => {
     window.removeEventListener(UNAUTHORIZED_EVENT, unauthorized);
   });
 
+  it.each([
+    [
+      "login",
+      () => login({ email: "user@example.test", password: "password" }),
+    ],
+    ["activation", () => activateAccount("a".repeat(40), "StrongPassword2026")],
+    ["reset request", () => requestPasswordReset("user@example.test")],
+    [
+      "reset confirmation",
+      () => confirmPasswordReset("a".repeat(40), "StrongPassword2026"),
+    ],
+  ])(
+    "does not attach a bearer token or expire the session for public %s 401",
+    async (_name, request) => {
+      setAccessToken("existing-session-token");
+      const unauthorized = vi.fn();
+      window.addEventListener(UNAUTHORIZED_EVENT, unauthorized);
+      const previousAdapter = apiClient.defaults.adapter;
+      apiClient.defaults.adapter = (config) => {
+        expect(config.headers.get("Authorization")).toBe(false);
+        expect(config.headers.toJSON()).not.toHaveProperty("Authorization");
+        return Promise.reject(createHttpError(config, 401, "Unauthorized"));
+      };
+
+      try {
+        await expect(request()).rejects.toMatchObject({ status: 401 });
+        expect(getAccessToken()).toBe("existing-session-token");
+        expect(unauthorized).not.toHaveBeenCalled();
+      } finally {
+        window.removeEventListener(UNAUTHORIZED_EVENT, unauthorized);
+        if (previousAdapter === undefined) {
+          delete apiClient.defaults.adapter;
+        } else {
+          apiClient.defaults.adapter = previousAdapter;
+        }
+      }
+    },
+  );
+
+  it("sends the activation DTO as JSON to the audited endpoint without bearer authentication", async () => {
+    setAccessToken("existing-session-token");
+    const previousBaseUrl = apiClient.defaults.baseURL;
+    const previousAdapter = apiClient.defaults.adapter;
+    apiClient.defaults.baseURL = "https://api.example.test/api/v1";
+    apiClient.defaults.adapter = async (config) => {
+      expect(apiClient.getUri(config)).toBe(
+        "https://api.example.test/api/v1/auth/activate",
+      );
+      expect(config.method).toBe("post");
+      expect(config.headers.get("Content-Type")).toMatch(/^application\/json/);
+      expect(config.headers.toJSON()).not.toHaveProperty("Authorization");
+      expect(JSON.parse(config.data as string)).toEqual({
+        token: "a".repeat(40),
+        password: "StrongPassword2026",
+      });
+      return {
+        config,
+        status: 200,
+        statusText: "OK",
+        headers: new AxiosHeaders(),
+        data: {
+          success: true,
+          message: "OK",
+          data: null,
+          timestamp: "2026-01-01T00:00:00Z",
+        },
+      };
+    };
+    try {
+      await expect(
+        activateAccount("a".repeat(40), "StrongPassword2026"),
+      ).resolves.toBeUndefined();
+    } finally {
+      if (previousBaseUrl === undefined) delete apiClient.defaults.baseURL;
+      else apiClient.defaults.baseURL = previousBaseUrl;
+      if (previousAdapter === undefined) delete apiClient.defaults.adapter;
+      else apiClient.defaults.adapter = previousAdapter;
+    }
+  });
+
   it("clears an invalid token and emits only one expiry event for concurrent 401s", async () => {
     setAccessToken("expired-token");
     const unauthorized = vi.fn();
@@ -228,6 +313,38 @@ describe("central API client", () => {
       status: 503,
       message: "WorkMark is having trouble right now. Please try again later.",
     });
+  });
+
+  it.each(["30", "Wed, 21 Oct 2037 07:28:00 GMT"])(
+    "exposes a valid 429 Retry-After deadline",
+    async (header) => {
+      const start = Date.now();
+      const adapter: AxiosAdapter = (config) => {
+        const error = createHttpError(config, 429, "Rate limited");
+        if (error.response) error.response.headers["retry-after"] = header;
+        return Promise.reject(error);
+      };
+      const error = await apiClient
+        .get("/rate-limited", { adapter })
+        .catch((value: unknown) => value);
+      expect(error).toMatchObject({ status: 429 });
+      expect(error).toHaveProperty("retryAt", expect.any(Number));
+      const expected = header === "30" ? start + 30_000 : Date.parse(header);
+      expect(
+        Math.abs((error as { retryAt: number }).retryAt - expected),
+      ).toBeLessThan(1000);
+    },
+  );
+
+  it("ignores malformed Retry-After values", async () => {
+    const adapter: AxiosAdapter = (config) => {
+      const error = createHttpError(config, 429, "Rate limited");
+      if (error.response) error.response.headers["retry-after"] = "-1";
+      return Promise.reject(error);
+    };
+    await expect(
+      apiClient.get("/rate-limited", { adapter }),
+    ).rejects.toMatchObject({ retryAt: null });
   });
 
   it("is configured without Axios credentials", () => {

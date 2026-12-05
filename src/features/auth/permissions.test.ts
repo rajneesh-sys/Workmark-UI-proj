@@ -49,6 +49,19 @@ describe("role access utilities", () => {
   it("builds navigation from each role’s audited capabilities", () => {
     expect(
       getNavigationForRole(UserRole.SuperAdmin).map((item) => item.label),
+    ).toContain("Companies");
+    for (const role of [
+      UserRole.CompanyAdmin,
+      UserRole.HR,
+      UserRole.Manager,
+      UserRole.Employee,
+    ]) {
+      expect(
+        getNavigationForRole(role).map((item) => item.label),
+      ).not.toContain("Companies");
+    }
+    expect(
+      getNavigationForRole(UserRole.SuperAdmin).map((item) => item.label),
     ).toContain("Company onboarding");
     expect(
       getNavigationForRole(UserRole.SuperAdmin).map((item) => item.label),

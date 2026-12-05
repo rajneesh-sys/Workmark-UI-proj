@@ -100,6 +100,69 @@ test("keeps the authenticated shell within common responsive viewports", async (
   }
 });
 
+test("shows the supported company entry without fabricating a directory", async ({
+  page,
+}) => {
+  await signInAsSuperAdmin(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const companies = page
+    .getByRole("dialog", { name: "Main navigation" })
+    .getByRole("link", { name: "Companies", exact: true });
+  await companies.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Companies" })).toBeVisible();
+  await expect(page.getByText("Company directory unavailable")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Onboard a company" }),
+  ).toHaveAttribute("href", "/platform/companies/onboarding");
+  expect(
+    await page.locator("body").evaluate((body) => body.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});
+
+test("rejects tenant users who navigate directly to platform companies", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/**", async (route) => {
+    if (route.request().url().endsWith("/auth/login")) {
+      await route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          message: "OK",
+          data: {
+            accessToken: "test-access-token",
+            tokenType: "Bearer",
+            expiresIn: 3600,
+            user: {
+              id: "tenant-user",
+              companyId: "tenant",
+              employeeId: null,
+              email: "admin@example.test",
+              role: "COMPANY_ADMIN",
+            },
+          },
+          timestamp,
+        }),
+      });
+    } else {
+      await route.abort();
+    }
+  });
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill("admin@example.test");
+  await page.getByRole("textbox", { name: "Password" }).fill("test-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL("**/workspace");
+  await page.evaluate(() => {
+    history.pushState(null, "", "/platform/companies");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page).toHaveURL("/forbidden");
+  await expect(page.getByRole("heading", { name: "Companies" })).toHaveCount(0);
+});
+
 test("loads protected route modules on demand and shows a loading fallback", async ({
   page,
 }) => {

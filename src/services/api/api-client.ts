@@ -28,11 +28,13 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   }
 
   config.headers.set("Accept", "application/json");
-  const token = getAccessToken();
-  if (token) {
-    config.headers.set("Authorization", `Bearer ${token}`);
-  } else {
-    config.headers.delete("Authorization");
+  if (config.headers.get("Authorization") !== false) {
+    const token = getAccessToken();
+    if (token) {
+      config.headers.set("Authorization", `Bearer ${token}`);
+    } else {
+      config.headers.delete("Authorization");
+    }
   }
   return config;
 });
@@ -93,7 +95,23 @@ function toApiError(error: AxiosError<ApiErrorResponse>) {
     message,
     fieldErrors,
     kind: status === null ? "network" : "http",
+    retryAt:
+      status === 429
+        ? parseRetryAfter(error.response?.headers?.["retry-after"])
+        : null,
   });
+}
+
+function parseRetryAfter(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (/^\d+$/.test(text)) {
+    const retryAt = Date.now() + Number(text) * 1000;
+    return Number.isSafeInteger(retryAt) ? retryAt : null;
+  }
+  if (!/GMT$/i.test(text)) return null;
+  const retryAt = Date.parse(text);
+  return Number.isFinite(retryAt) ? retryAt : null;
 }
 
 function getSafeMessage(status: number | null): string {

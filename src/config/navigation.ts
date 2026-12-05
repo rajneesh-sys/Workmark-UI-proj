@@ -42,6 +42,12 @@ export const navigationItems: readonly NavigationItem[] = [
     roles: allRoles,
   },
   {
+    label: "Companies",
+    href: "/platform/companies",
+    icon: Building2,
+    roles: [UserRole.SuperAdmin],
+  },
+  {
     label: "Company onboarding",
     href: "/platform/companies/onboarding",
     icon: Building2,

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -224,6 +224,86 @@ describe("authentication pages", () => {
     ).toBeVisible();
   });
 
+  it("allows another recovery request after a generic success", async () => {
+    const user = userEvent.setup();
+    vi.mocked(requestPasswordReset).mockResolvedValue();
+    renderAuthPage(<ForgotPasswordPage />);
+
+    await user.type(screen.getByLabelText("Email address"), session.user.email);
+    await user.click(screen.getByRole("button", { name: "Send instructions" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Request instructions again" }),
+    );
+    expect(requestPasswordReset).toHaveBeenCalledTimes(2);
+    expect(
+      await screen.findByText(/repeated requests may be limited/i),
+    ).toBeVisible();
+  });
+
+  it("prevents duplicate submissions while a recovery request is pending", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    vi.mocked(requestPasswordReset).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderAuthPage(<ForgotPasswordPage />);
+    await user.type(screen.getByLabelText("Email address"), session.user.email);
+    await user.click(screen.getByRole("button", { name: "Send instructions" }));
+    expect(
+      await screen.findByRole("button", { name: /sending/i }),
+    ).toBeDisabled();
+    expect(requestPasswordReset).toHaveBeenCalledTimes(1);
+    finish();
+    expect(
+      await screen.findByRole("button", { name: "Request instructions again" }),
+    ).toBeEnabled();
+  });
+
+  it("disables retry for a server-provided Retry-After deadline", async () => {
+    const user = userEvent.setup();
+    vi.mocked(requestPasswordReset).mockRejectedValueOnce(
+      new ApiError({
+        status: 429,
+        message: "Too many attempts. Please wait a moment and try again.",
+        fieldErrors: {},
+        kind: "http",
+        retryAt: Date.now() + 60_000,
+      }),
+    );
+    renderAuthPage(<ForgotPasswordPage />);
+    await user.type(screen.getByLabelText("Email address"), session.user.email);
+    await user.click(screen.getByRole("button", { name: "Send instructions" }));
+    expect(await screen.findByText(/try again in \d+ seconds/i)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Send instructions" }),
+    ).toBeDisabled();
+  });
+
+  it("allows retry without inventing a countdown for a 429 without Retry-After", async () => {
+    const user = userEvent.setup();
+    vi.mocked(requestPasswordReset).mockRejectedValueOnce(
+      new ApiError({
+        status: 429,
+        message: "Too many attempts. Please wait a moment and try again.",
+        fieldErrors: {},
+        kind: "http",
+      }),
+    );
+    renderAuthPage(<ForgotPasswordPage />);
+    await user.type(screen.getByLabelText("Email address"), session.user.email);
+    await user.click(screen.getByRole("button", { name: "Send instructions" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many attempts",
+    );
+    expect(screen.queryByText(/try again in \d+ seconds/i)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Send instructions" }),
+    ).toBeEnabled();
+  });
+
   it("submits account activation with the URL token and chosen password", async () => {
     const user = userEvent.setup();
     const token = "a".repeat(40);
@@ -232,6 +312,10 @@ describe("authentication pages", () => {
 
     await user.type(
       screen.getByLabelText("Create password"),
+      "StrongPassword2026",
+    );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
       "StrongPassword2026",
     );
     await user.click(screen.getByRole("button", { name: "Activate account" }));
@@ -263,12 +347,155 @@ describe("authentication pages", () => {
       screen.getByLabelText("Create password"),
       "StrongPassword2026",
     );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "StrongPassword2026",
+    );
     await user.click(screen.getByRole("button", { name: "Activate account" }));
 
     expect(
       await screen.findByText(/link may be invalid, expired, or already used/i),
     ).toBeVisible();
   });
+
+  it("supports a manually entered email token when the link is missing", async () => {
+    const user = userEvent.setup();
+    const token = "z".repeat(43);
+    vi.mocked(activateAccount).mockResolvedValueOnce();
+    renderAuthPage(<ActivateAccountPage />, "/activate");
+
+    await user.type(screen.getByLabelText("Activation token"), token);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(
+      screen.getByLabelText("Create password"),
+      "StrongPassword2026",
+    );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "StrongPassword2026",
+    );
+    await user.click(screen.getByRole("button", { name: "Activate account" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Your account is ready" }),
+    ).toBeVisible();
+    expect(activateAccount).toHaveBeenCalledTimes(1);
+    expect(activateAccount).toHaveBeenCalledWith(token, "StrongPassword2026");
+  });
+
+  it("rejects a short manual token and mismatched or weak passwords", async () => {
+    const user = userEvent.setup();
+    renderAuthPage(<ActivateAccountPage />, "/activate");
+    await user.type(screen.getByLabelText("Activation token"), "short");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(
+      screen.getByText("Enter a token containing 40 to 64 characters."),
+    ).toBeVisible();
+    await user.clear(screen.getByLabelText("Activation token"));
+    await user.type(screen.getByLabelText("Activation token"), "a".repeat(40));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(screen.getByLabelText("Create password"), "weak");
+    await user.type(screen.getByLabelText("Confirm password"), "different");
+    await user.click(screen.getByRole("button", { name: "Activate account" }));
+    expect(
+      await screen.findByText("Use at least 12 characters."),
+    ).toBeVisible();
+    expect(screen.getByText("Passwords do not match.")).toBeVisible();
+    expect(activateAccount).not.toHaveBeenCalled();
+  });
+
+  it("keeps the captured token in memory through Strict Mode and submits once", async () => {
+    const user = userEvent.setup();
+    const token = "s".repeat(40);
+    vi.mocked(activateAccount).mockResolvedValueOnce();
+    renderAuthPage(
+      <StrictMode>
+        <ActivateAccountPage />
+      </StrictMode>,
+      `/activate?token=${token}`,
+    );
+    await user.type(
+      screen.getByLabelText("Create password"),
+      "StrongPassword2026",
+    );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "StrongPassword2026",
+    );
+    await user.click(screen.getByRole("button", { name: "Activate account" }));
+    expect(
+      await screen.findByRole("heading", { name: "Your account is ready" }),
+    ).toBeVisible();
+    expect(activateAccount).toHaveBeenCalledTimes(1);
+    expect(activateAccount).toHaveBeenCalledWith(token, "StrongPassword2026");
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("does not submit a second activation while the first is pending", async () => {
+    const user = userEvent.setup();
+    let finishActivation = () => {};
+    vi.mocked(activateAccount).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishActivation = resolve;
+        }),
+    );
+    renderAuthPage(
+      <ActivateAccountPage />,
+      `/activate?token=${"s".repeat(40)}`,
+    );
+    await user.type(
+      screen.getByLabelText("Create password"),
+      "StrongPassword2026",
+    );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "StrongPassword2026",
+    );
+    await user.dblClick(
+      screen.getByRole("button", { name: "Activate account" }),
+    );
+    expect(activateAccount).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Activating…" })).toBeDisabled();
+    finishActivation();
+    expect(
+      await screen.findByRole("heading", { name: "Your account is ready" }),
+    ).toBeVisible();
+  });
+
+  it.each([400, 401, 403])(
+    "keeps activation on the page after HTTP %s",
+    async (status) => {
+      const user = userEvent.setup();
+      vi.mocked(activateAccount).mockRejectedValueOnce(apiError(status));
+      renderAuthPage(
+        <ActivateAccountPage />,
+        `/activate?token=${"e".repeat(40)}`,
+      );
+      await user.type(
+        screen.getByLabelText("Create password"),
+        "StrongPassword2026",
+      );
+      await user.type(
+        screen.getByLabelText("Confirm password"),
+        "StrongPassword2026",
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Activate account" }),
+      );
+      expect(await screen.findByRole("alert")).toBeVisible();
+      expect(
+        screen.getByRole("heading", { name: "Activate your account" }),
+      ).toBeVisible();
+      expect(
+        screen.queryByText("The email or password is incorrect."),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "Continue to sign in" }),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it("keeps password-reset confirmation unavailable outside development", () => {
     vi.stubEnv("DEV", false);

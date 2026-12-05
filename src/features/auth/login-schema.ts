@@ -28,9 +28,15 @@ export const accountPasswordSchema = z
     "Use no more than 72 UTF-8 bytes.",
   );
 
-export const activationSchema = z.object({
-  password: accountPasswordSchema,
-});
+export const activationSchema = z
+  .object({
+    password: accountPasswordSchema,
+    confirmPassword: z.string().min(1, "Confirm your password."),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match.",
+  });
 
 export const resetPasswordSchema = z.object({
   newPassword: accountPasswordSchema,

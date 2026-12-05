@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
@@ -12,6 +12,7 @@ import {
 } from "../../services/api/auth-api";
 import { ApiError } from "../../services/api/ApiError";
 import { getAuthErrorMessage } from "./auth-errors";
+import { useAuth } from "./AuthProvider";
 import { AuthPageLayout } from "./AuthPageLayout";
 import {
   activationSchema,
@@ -21,8 +22,14 @@ import {
 } from "./login-schema";
 
 export function ActivateAccountPage() {
-  const token = useActionTokenFromUrl();
+  const urlToken = useActionTokenFromUrl();
+  const [manualToken, setManualToken] = useState("");
+  const [enteredToken, setEnteredToken] = useState("");
+  const [tokenError, setTokenError] = useState(false);
+  const token = isValidAccountToken(urlToken) ? urlToken : manualToken;
+  const { isAuthenticated } = useAuth();
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const submitting = useRef(false);
   const mutation = useMutation({
     mutationFn: (password: string) => activateAccount(token ?? "", password),
   });
@@ -32,18 +39,21 @@ export function ActivateAccountPage() {
     formState: { errors },
   } = useForm<ActivationFormValues>({
     resolver: zodResolver(activationSchema),
-    defaultValues: { password: "" },
+    defaultValues: { password: "", confirmPassword: "" },
   });
 
-  const onSubmit = handleSubmit(async ({ password }) => {
-    if (!isValidAccountToken(token)) return;
+  const onSubmit = async ({ password }: ActivationFormValues) => {
+    if (!isValidAccountToken(token) || submitting.current) return;
+    submitting.current = true;
     mutation.reset();
     try {
       await mutation.mutateAsync(password);
     } catch {
       // The mutation error is rendered below with a safe, normalized message.
+    } finally {
+      submitting.current = false;
     }
-  });
+  };
 
   return (
     <AuthPageLayout
@@ -53,29 +63,81 @@ export function ActivateAccountPage() {
       }
       description={
         mutation.isSuccess
-          ? "Your password has been set. Sign in to continue."
+          ? isAuthenticated
+            ? "The invited account has been activated. Your current session is unchanged."
+            : "Your password has been set. Sign in to continue."
           : "Choose a password to finish setting up your WorkMark account."
       }
     >
       {!isValidAccountToken(token) ? (
-        <div className="auth-form">
+        <form
+          className="auth-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!isValidAccountToken(enteredToken)) {
+              setTokenError(true);
+              return;
+            }
+            setManualToken(enteredToken);
+            setEnteredToken("");
+            setTokenError(false);
+          }}
+        >
           <p
             className="auth-form__message auth-form__message--error"
             role="alert"
           >
-            This activation link is missing or invalid. Ask your administrator
-            for a new invitation.
+            This activation link is missing or invalid. Enter the one-time token
+            from your invitation, or ask your administrator for a new one.
           </p>
+          <div className="form-field">
+            <label className="form-field__label" htmlFor="activation-token">
+              Activation token
+            </label>
+            <Input
+              id="activation-token"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={64}
+              value={enteredToken}
+              onChange={(event) => setEnteredToken(event.target.value)}
+              aria-invalid={tokenError}
+              aria-describedby={
+                tokenError ? "activation-token-error" : undefined
+              }
+            />
+            {tokenError ? (
+              <span className="form-field__error" id="activation-token-error">
+                Enter a token containing 40 to 64 characters.
+              </span>
+            ) : null}
+          </div>
+          <Button type="submit" className="auth-form__submit">
+            Continue
+          </Button>
           <Link to="/login" className="auth-form__back-link">
             Back to sign in
           </Link>
-        </div>
+        </form>
       ) : mutation.isSuccess ? (
-        <Link className="button button--primary auth-form__submit" to="/login">
-          Continue to sign in
-        </Link>
+        <div className="auth-form">
+          <p className="auth-form__message" role="status">
+            Account activation completed successfully.
+          </p>
+          <Link
+            className="button button--primary auth-form__submit"
+            to={isAuthenticated ? "/workspace" : "/login"}
+          >
+            {isAuthenticated ? "Continue to workspace" : "Continue to sign in"}
+          </Link>
+        </div>
       ) : (
-        <form className="auth-form" onSubmit={onSubmit} noValidate>
+        <form
+          className="auth-form"
+          onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+          noValidate
+        >
           <div className="form-field">
             <label className="form-field__label" htmlFor="activation-password">
               Create password
@@ -110,6 +172,34 @@ export function ActivateAccountPage() {
                 At least 12 characters; no more than 72 UTF-8 bytes.
               </span>
             )}
+          </div>
+          <div className="form-field">
+            <label
+              className="form-field__label"
+              htmlFor="activation-confirm-password"
+            >
+              Confirm password
+            </label>
+            <Input
+              id="activation-confirm-password"
+              type={passwordVisible ? "text" : "password"}
+              autoComplete="new-password"
+              aria-invalid={Boolean(errors.confirmPassword)}
+              aria-describedby={
+                errors.confirmPassword
+                  ? "activation-confirm-password-error"
+                  : undefined
+              }
+              {...register("confirmPassword")}
+            />
+            {errors.confirmPassword ? (
+              <span
+                className="form-field__error"
+                id="activation-confirm-password-error"
+              >
+                {errors.confirmPassword.message}
+              </span>
+            ) : null}
           </div>
           {mutation.error ? (
             <p
@@ -305,6 +395,9 @@ function getActivationErrorMessage(error: unknown): string {
   }
   if (error instanceof ApiError && error.status === 409) {
     return "This account cannot be activated right now. Contact your administrator.";
+  }
+  if (error instanceof ApiError && error.status === 401) {
+    return "We couldn’t verify this activation request. Check the link or contact your administrator.";
   }
   return getAuthErrorMessage(error);
 }

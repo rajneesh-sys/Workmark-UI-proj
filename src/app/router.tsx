@@ -45,6 +45,11 @@ const CompanyOnboardingPage = lazy(() =>
     default: module.CompanyOnboardingPage,
   })),
 );
+const CompaniesPage = lazy(() =>
+  import("../features/companies/CompaniesPage").then((module) => ({
+    default: module.CompaniesPage,
+  })),
+);
 const CompanyProfilePage = lazy(() =>
   import("../features/companies/CompanyProfilePage").then((module) => ({
     default: module.CompanyProfilePage,
@@ -129,18 +134,23 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: "activate",
-            element: (
-              <LazyPage>
-                <ActivateAccountPage />
-              </LazyPage>
-            ),
-          },
-          {
             path: "reset-password",
             element: (
               <LazyPage>
                 <ResetPasswordPage />
+              </LazyPage>
+            ),
+          },
+        ],
+      },
+      {
+        element: <AuthLayout />,
+        children: [
+          {
+            path: "activate",
+            element: (
+              <LazyPage>
+                <ActivateAccountPage />
               </LazyPage>
             ),
           },
@@ -169,6 +179,14 @@ export const router = createBrowserRouter([
               </PermissionGuard>
             ),
             children: [
+              {
+                path: "platform/companies",
+                element: (
+                  <LazyPage>
+                    <CompaniesPage />
+                  </LazyPage>
+                ),
+              },
               {
                 path: "platform/companies/onboarding",
                 element: (

@@ -31,6 +31,24 @@ The auth service uses only verified backend endpoints:
 | `POST /auth/employee-account`           | `{ employeeId }` → account identity; Company Admin/HR only                                     |
 | `POST /auth/company-account`            | HR `{ role, displayName, email }` or Manager `{ role, employeeId, email }`; Company Admin only |
 
+At backend commit `37b87392f5fe86deeebe195491aed9f1f29fec27`,
+password-reset requests return HTTP 202 with a generic success even for
+unknown accounts, cooldowns, existing unexpired reset tokens, and rate
+limits. A repeated request does not necessarily send a new email or replace
+the current token. The frontend permits retries but prevents concurrent
+submissions. The backend does not return HTTP 429 or Retry-After for this
+throttle; if a gateway returns HTTP 429, the frontend honors a valid
+Retry-After header when exposed to the browser. No fixed countdown is
+assumed. Reset confirmation remains behind the existing production release
+gate.
+
+The Super Admin Companies page explicitly reports the unavailable directory
+and links to onboarding. The backend at that commit provides no activation
+resend, activation-status, arbitrary company lookup, archive, restore, or
+delete API. Status is only `ACTIVE` or `INACTIVE`; the current UI acts only
+on the company returned by onboarding. No live operations were performed to
+verify the deployed backend version.
+
 ## Phase 3 business endpoints
 
 Feature services are under `src/features/*/*-api.ts`; API requests do not live in presentation components. Every endpoint is relative to the configured `/api/v1` prefix.
@@ -115,6 +133,15 @@ for verified fields, status values, sorting, conflicts, and integration gaps.
 `ApiError` normalizes HTTP errors, network failures, and unknown errors into safe user-facing messages. HTTP 400 field errors are retained when the backend returns them; 401, 403, 429, and 5xx receive status-appropriate generic messages. A 401 from a request carrying the active Bearer token clears the session and query cache once; unauthenticated login 401 responses are treated as invalid credentials. A 403 does not erase the session. Authentication mutations are not retried.
 
 Backend authorization and tenant filtering always decide access. Do not add tenant/company IDs to query keys or request parameters to select a tenant. Manager direct-report restrictions are enforced by the service and must not be bypassed client-side. Client role guards only restrict navigation and visible controls; they are not the security boundary.
+
+The public frontend activation route is `/activate`, distinct from
+`POST /api/v1/auth/activate`. The page accepts a transient query token or a
+manually entered emailed token. It sends JSON `{ token, password }` without
+the current session's Bearer token and validates the success envelope before
+showing success. Login and password-recovery requests are likewise public and
+do not carry the existing Bearer token; their 401 responses cannot clear an
+unrelated session. Backend activation still enforces token expiry and password
+policy.
 
 ## Query conventions
 

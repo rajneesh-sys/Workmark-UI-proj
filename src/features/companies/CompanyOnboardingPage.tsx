@@ -117,7 +117,7 @@ export function CompanyOnboardingPage() {
         <EmptyState
           icon={CheckCircle2}
           title="Company created"
-          description={`${created.companyName} was created. The initial administrator is ${created.adminEmail}. Account setup must be completed through the backend environment's configured delivery process; setup tokens are not displayed here.`}
+          description={`${created.companyName} was created. The initial administrator is ${created.adminEmail}. Ask them to check their inbox and spam folder for setup instructions, then visit /activate to set a password using their unexpired token. Delivery and activation status cannot be verified here, and resend is not currently available. Setup tokens are not displayed here.`}
           action={
             <div className="feature-page__actions">
               <Badge tone={created.status === "ACTIVE" ? "green" : "neutral"}>

@@ -1,9 +1,32 @@
 # Live integration test report
 
 **Report date:** 2026-12-06  
-**Overall status:** **BLOCKED — no live integration requests were made.**
+**Overall status:** Initial preparation was blocked; see the later update below.
 
-## Environment readiness
+## Subsequent user-reported integration activity
+
+The user subsequently reported successful Azure connectivity, Super Admin
+login, company onboarding, and activation-email delivery, followed by a
+failed activation. These reports have not been independently verified by this
+investigation. The earlier preparation status and test results below are
+historical; they do not represent the current environment.
+
+The current activation investigation did not execute live mutations. Its
+confirmed frontend defects and remaining backend/email verification are
+tracked in the [defect register](./LIVE_INTEGRATION_DEFECT_REGISTER.md).
+
+## Recovery and company-management contract review
+
+The supplied contract identifies backend commit
+`37b87392f5fe86deeebe195491aed9f1f29fec27`, matching the local source.
+Reset-request throttling produces a generic HTTP 202, not a 429; resend,
+company directory/details, administrator activation status, archive, restore,
+and deletion are not implemented. The frontend presents those gaps and
+supports retries, onboarding, and the existing post-onboarding active-status
+action. This is a source and mocked-test review, not live verification of
+the deployed backend or email delivery.
+
+## Initial environment readiness (historical)
 
 | Requirement                                    | Evidence/status                                                                |
 | ---------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -20,8 +43,9 @@ It stopped during configuration preflight with the required variable names;
 it did not start a browser or issue a request. This is the intended blocked
 result, not a live test failure.
 
-No backend health, CORS, TLS, authentication, role, tenant, mutation, email,
-or deployment behavior has been verified in this phase.
+At the time of this initial preparation, no backend health, CORS, TLS,
+authentication, role, tenant, mutation, email, or deployment behavior had
+been verified.
 
 ## Automated coverage prepared
 
@@ -68,5 +92,5 @@ manager and not in source control:
 5. A target contract/build identifier and contact for backend environment
    support.
 
-Until then, keep the live suite disabled and do not claim live integration
-readiness.
+Until the outstanding test-environment approvals are obtained, keep the
+live suite disabled and do not claim full integration readiness.

@@ -60,10 +60,14 @@ describe("authentication API service", () => {
       tokenType: "Bearer",
       user: { role: UserRole.CompanyAdmin },
     });
-    expect(apiClient.post).toHaveBeenCalledWith("/auth/login", {
-      email: "admin@example.test",
-      password: "secret",
-    });
+    expect(apiClient.post).toHaveBeenCalledWith(
+      "/auth/login",
+      {
+        email: "admin@example.test",
+        password: "secret",
+      },
+      { headers: { Authorization: false } },
+    );
   });
 
   it("rejects unexpected login responses without accepting a token", async () => {
@@ -78,6 +82,13 @@ describe("authentication API service", () => {
 
     await expect(
       login({ email: "admin@example.test", password: "secret" }),
+    ).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("rejects an activation response that is not a successful void envelope", async () => {
+    vi.mocked(apiClient.post).mockResolvedValueOnce(envelope({}) as never);
+    await expect(
+      activateAccount("a".repeat(40), "StrongPassword2026"),
     ).rejects.toBeInstanceOf(ApiError);
   });
 
@@ -98,14 +109,20 @@ describe("authentication API service", () => {
     expect(apiClient.get).toHaveBeenCalledWith("/auth/me");
     expect(vi.mocked(apiClient.post).mock.calls).toEqual([
       ["/auth/logout"],
-      ["/auth/password-reset/request", { email: "admin@example.test" }],
+      [
+        "/auth/password-reset/request",
+        { email: "admin@example.test" },
+        { headers: { Authorization: false } },
+      ],
       [
         "/auth/activate",
         { token: "a".repeat(40), password: "StrongPassword2026" },
+        { headers: { Authorization: false } },
       ],
       [
         "/auth/password-reset/confirm",
         { token: "b".repeat(40), newPassword: "OtherPassword2026" },
+        { headers: { Authorization: false } },
       ],
     ]);
   });

@@ -22,6 +22,8 @@ These are intentional backend/API boundaries, not missing frontend promises.
 - The backend has no account list, account detail/status, invitation resend/history, or generic role-change API. Company Admin account reactivation exists only when a valid account ID is already known, but the frontend has no supported source to discover eligible IDs and does not offer reactivation.
 - Account creation may return a setup token in development/test. The frontend deliberately strips it, so account setup delivery for non-production environments must be coordinated with backend delivery/configuration rather than relying on the UI to reveal the token.
 - The Super Admin UI supports onboarding and changing status only for the company ID returned from that onboarding request. There is no company listing/details/history API to identify and manage arbitrary companies safely in a platform directory.
+- Backend commit `37b87392f5fe86deeebe195491aed9f1f29fec27` has no Company Admin activation-status or activation-resend endpoint and no archive, restore, permanent deletion, or dedicated suspension operation. The Companies page explains these gaps; `INACTIVE` is not an archival state.
+- Password-reset throttling at that backend commit returns a generic HTTP 202, including when no new message is sent. Its default cooldown is deployment-configurable and is not exposed to the client; the frontend only shows a countdown if a 429 response supplies an accessible valid Retry-After header.
 - HR can create Employee logins but cannot provision HR/Manager roles, reactivate accounts, or update company profile. Company Admin alone provisions HR/Manager accounts.
 - Company timezone changes are validated in the browser, confirmed with an attendance-impact notice, and then validated again by the backend. Historical attendance is not rewritten.
 
@@ -43,7 +45,8 @@ verified; the overall finding remains open until those deployment controls
 are confirmed.
 
 Because action tokens are not persisted, reloading after URL cleanup loses the
-token; the user must open a fresh activation/reset link.
+token. For activation, the user can re-enter an unexpired, unused token from
+the invitation or reopen the link; password reset still requires a fresh link.
 
 ## Foundation implementation boundaries
 
@@ -58,12 +61,12 @@ token; the user must open a fresh activation/reset link.
 
 ## Phase 8 live verification
 
-- Live backend integration is **blocked**, not passed: this workspace has no
-  approved target URL, five role credentials, isolated test tenants, or
-  explicit test-data authorization.
-- No live backend requests, authentication attempts, writes, email access, or
-  deployment checks were performed. Existing mocked frontend tests are not
-  live integration evidence.
+- Full live backend verification remains **blocked**, not passed: the user
+  reported partial integration success, but five role credentials, isolated
+  test tenants, and full test-data authorization have not been established.
+- Earlier troubleshooting used unauthenticated CORS probes. The current
+  activation investigation performed no live requests, writes, or email
+  access. Existing mocked frontend tests are not live integration evidence.
 - The opt-in `npm run e2e:live` harness currently verifies only the public
   health endpoint and role-specific login/current-user identity. Tenant
   isolation, direct-report negative cases, business mutations, and full

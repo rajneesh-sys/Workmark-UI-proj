@@ -66,7 +66,7 @@ Feature route pages and role dashboards are loaded lazily. `RouteLoadingFallback
 provides a status announcement while chunks load and a reload action if a chunk
 fails. This keeps unrelated feature modules out of the initial route bundle.
 
-`ProtectedRoute` requires a memory session, `PublicRoute` keeps signed-in users out of public auth routes, and `PermissionGuard` checks explicit audited role sets. Successful login uses the backend `user.role` to enter `/workspace`, which dispatches to the corresponding role dashboard. Five role values are defined: `SUPER_ADMIN`, `COMPANY_ADMIN`, `HR`, `MANAGER`, and `EMPLOYEE`.
+`ProtectedRoute` requires a memory session, `PublicRoute` keeps signed-in users out of login and recovery routes, and `PermissionGuard` checks explicit audited role sets. The `/activate` route is accessible with or without an existing session. Successful login uses the backend `user.role` to enter `/workspace`, which dispatches to the corresponding role dashboard. Five role values are defined: `SUPER_ADMIN`, `COMPANY_ADMIN`, `HR`, `MANAGER`, and `EMPLOYEE`.
 
 HR is not equivalent to Company Admin: HR may create employee accounts but cannot create HR/Manager accounts, reactivate accounts, or update the company profile. Company Admin alone may provision HR/Manager accounts. Manager employee, leave, and attendance results are scoped by backend services to authorized direct reports. Employee self-service data uses self endpoints and does not accept a client-supplied employee ID. Super Admin can onboard companies and change the status of the company returned from onboarding, but company list/history and general analytics/reporting APIs are absent; the dashboard states these gaps rather than fabricating data.
 
