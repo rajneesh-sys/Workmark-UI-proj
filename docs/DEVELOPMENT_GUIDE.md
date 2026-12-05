@@ -3,16 +3,17 @@
 ## Local setup
 
 1. Use Node.js 22 and npm 10 or later.
-2. Run `npm install`.
+2. Run `npm ci` for a lockfile-reproducible install.
 3. Copy `.env.example` to `.env`; set `VITE_API_BASE_URL` only when connecting to a backend.
 4. Run `npm run dev`.
 
-The Vite development server can start without the backend because Phase 1 screens are placeholders and make no API calls.
+The Vite development server can start without the backend, but API-backed authentication and feature screens require a reachable backend.
 
 ## Validation commands
 
 - `npm run lint` — ESLint flat configuration.
 - `npm run typecheck` — strict TypeScript project checks.
+- `npm run format:check` — Prettier check for application, test, workflow, and maintained frontend documentation files.
 - `npm run test` — Vitest + React Testing Library tests.
 - `npm run build` — TypeScript checks and optimized Vite production output.
 - `npm run e2e` — Playwright browser smoke test, starts Vite on port 4173.
@@ -33,7 +34,12 @@ Install Playwright's browser once with `npx playwright install chromium` when ne
 
 ## CI
 
-`.github/workflows/ci.yml` runs `npm ci`, lint, typecheck, unit tests, production build, and Playwright smoke tests on pushes to `main` and pull requests.
+`.github/workflows/ci.yml` runs `npm ci`, lint, typecheck, format check, unit tests, production build, and Playwright smoke tests on pushes to `main` and pull requests.
+
+Before a production build, set `VITE_API_BASE_URL` to an absolute HTTPS URL.
+Invalid production configuration prevents API requests before dispatch.
+Activation/reset email callback URLs must be coordinated with backend owners;
+hosting/CDN/proxy logs must redact query parameters named `token`.
 
 ## Repository workflow
 

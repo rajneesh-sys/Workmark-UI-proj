@@ -118,6 +118,24 @@ textarea:focus-visible,
   border: 0;
 }
 
+.skip-link {
+  position: fixed;
+  z-index: 60;
+  top: 10px;
+  left: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-300);
+  border-radius: 8px;
+  color: var(--ink-950);
+  background: white;
+  box-shadow: var(--shadow-popover);
+  transform: translateY(-160%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
 .app-shell {
   display: flex;
   min-height: 100vh;
@@ -138,7 +156,8 @@ textarea:focus-visible,
     var(--navy-950);
   transition:
     width 180ms ease,
-    transform 220ms ease;
+    transform 220ms ease,
+    visibility 0s linear 220ms;
 }
 
 .sidebar__brand {
@@ -509,6 +528,53 @@ textarea:focus-visible,
   flex: 1;
   margin: 0 auto;
   padding: 37px 38px 56px;
+}
+
+.route-loading {
+  display: grid;
+  max-width: 720px;
+  gap: 12px;
+  margin: 0 auto;
+  padding-top: 8px;
+  color: var(--ink-700);
+}
+
+.route-load-error {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 0;
+  text-align: center;
+}
+
+.route-load-error h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.route-load-error p {
+  margin: 10px 0 20px;
+  color: var(--ink-700);
+}
+
+.route-loading__heading {
+  width: min(320px, 55%);
+  height: 28px;
+}
+
+.route-loading__line {
+  width: 82%;
+  height: 16px;
+}
+
+.route-loading__line--short {
+  width: 58%;
+}
+
+.status-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
 }
 
 .app-shell--collapsed .sidebar {
@@ -1695,11 +1761,17 @@ textarea:focus-visible,
 @media (width <= 800px) {
   .sidebar {
     width: min(285px, calc(100vw - 54px));
+    visibility: hidden;
     transform: translateX(-102%);
   }
 
   .sidebar--open {
+    visibility: visible;
     transform: translateX(0);
+    transition:
+      width 180ms ease,
+      transform 220ms ease,
+      visibility 0s;
   }
 
   .app-shell__main,
@@ -2116,6 +2188,7 @@ textarea:focus-visible,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }
 

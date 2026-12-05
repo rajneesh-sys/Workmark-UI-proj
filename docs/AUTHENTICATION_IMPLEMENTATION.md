@@ -14,7 +14,7 @@ On HTTP 401 from a request carrying the active Bearer token, the Axios intercept
 
 Login calls `POST /auth/login`, validates the response envelope and DTO, stores the access token in memory, and uses the returned `user.role` for the landing route. The backend has no granular permission endpoint; route/navigation checks use the audited role matrix only. Logout calls `POST /auth/logout` and always clears the local session/cache afterward. Backend logout invalidates all active tokens for the account, not just this device.
 
-Forgot password calls `POST /auth/password-reset/request` and always displays the generic success copy for a successful HTTP response. Activation calls `POST /auth/activate` with the supplied token and a new password. The frontend reads tokens from a `?token=` query parameter as a callback convention; the backend does not specify the email link format, so email templates and deployed frontend origins must be coordinated.
+Forgot password calls `POST /auth/password-reset/request` and always displays the generic success copy for a successful HTTP response. Activation calls `POST /auth/activate` with the supplied token and a new password. Activation/reset pages copy the callback `?token=` into transient component state, then remove the parameter using replace navigation before paint. This avoids leaving the action token in the current address or subsequent same-page navigation, but the initial request may still be recorded by hosting infrastructure. The backend does not specify the email link format, so email templates and deployed frontend origins must be coordinated. Configure an HTTP `Referrer-Policy: no-referrer` header and redact token query values in deployment logs.
 
 ## Five roles and UX-only guards
 
@@ -49,8 +49,13 @@ The Phase 0 audit reported that `AuthController.resetPassword` did not activate 
 Backend acceptance criteria before enabling reset confirmation outside development:
 
 1. Keep `@Valid` on `AuthController.resetPassword`.
-2. Add controller/API-level tests for missing/blank token and password, password below the minimum, and boundary-valid input; assert malformed DTOs return HTTP 400 before service execution.
-3. Verify valid reset and expired/invalid token behavior through the deployed backend contract.
-4. Update this limitation only after backend owners confirm the fix and tests in the target release.
+2. Add controller/API-level tests for missing, blank, malformed, too-short,
+   too-long, and policy-violating fields; assert HTTP 400 before service
+   execution and verify no password state changes.
+3. Verify boundary-valid input and expired/invalid token behavior through the
+   backend contract.
+4. Update this limitation only after backend owners confirm the tests pass in
+   the target release.
 
-See the full [authentication flow audit](./AUTHENTICATION_FLOW.md).
+See the [backend security handoff](./BACKEND_SECURITY_HANDOFF.md) and the
+full [authentication flow audit](./AUTHENTICATION_FLOW.md).

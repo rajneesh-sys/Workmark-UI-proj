@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import { createBrowserRouter, Outlet } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
 import { AuthLayout } from "../components/layout/AuthLayout";
@@ -6,24 +7,84 @@ import { PublicRoute } from "../features/auth/PublicRoute";
 import { PermissionGuard } from "../features/auth/PermissionGuard";
 import { UserRole } from "../types/auth";
 import { ForbiddenPage, NotFoundPage, UnauthorizedPage } from "./status-pages";
-import { RoleDashboardPage } from "../features/dashboard/RoleDashboardPage";
-import { LeavesPage } from "../features/leaves/pages/LeavesPage";
-import { EmployeeDirectoryPage } from "../features/employees/EmployeeDirectoryPage";
-import { EmployeeDetailPage } from "../features/employees/EmployeeDetailPage";
-import { EmployeeFormPage } from "../features/employees/EmployeeFormPage";
-import { DepartmentDirectoryPage } from "../features/departments/DepartmentDirectoryPage";
-import { CompanyOnboardingPage } from "../features/companies/CompanyOnboardingPage";
-import { CompanyProfilePage } from "../features/companies/CompanyProfilePage";
-import { AttendancePage } from "../features/attendance/pages/AttendancePage";
-import { SignInPage } from "../features/auth/SignInPage";
-import { ForgotPasswordPage } from "../features/auth/ForgotPasswordPage";
-import {
-  ActivateAccountPage,
-  ResetPasswordPage,
-} from "../features/auth/AccountTokenPages";
+import { LazyPage } from "./RouteLoadingFallback";
 import { AppErrorBoundary, RootRedirect } from "./RouteViews";
-import { AccountPage } from "../features/accounts/AccountPage";
-import { CompanyAccountPage } from "../features/accounts/CompanyAccountPage";
+
+const RoleDashboardPage = lazy(() =>
+  import("../features/dashboard/RoleDashboardPage").then((module) => ({
+    default: module.RoleDashboardPage,
+  })),
+);
+const LeavesPage = lazy(() =>
+  import("../features/leaves/pages/LeavesPage").then((module) => ({
+    default: module.LeavesPage,
+  })),
+);
+const EmployeeDirectoryPage = lazy(() =>
+  import("../features/employees/EmployeeDirectoryPage").then((module) => ({
+    default: module.EmployeeDirectoryPage,
+  })),
+);
+const EmployeeDetailPage = lazy(() =>
+  import("../features/employees/EmployeeDetailPage").then((module) => ({
+    default: module.EmployeeDetailPage,
+  })),
+);
+const EmployeeFormPage = lazy(() =>
+  import("../features/employees/EmployeeFormPage").then((module) => ({
+    default: module.EmployeeFormPage,
+  })),
+);
+const DepartmentDirectoryPage = lazy(() =>
+  import("../features/departments/DepartmentDirectoryPage").then((module) => ({
+    default: module.DepartmentDirectoryPage,
+  })),
+);
+const CompanyOnboardingPage = lazy(() =>
+  import("../features/companies/CompanyOnboardingPage").then((module) => ({
+    default: module.CompanyOnboardingPage,
+  })),
+);
+const CompanyProfilePage = lazy(() =>
+  import("../features/companies/CompanyProfilePage").then((module) => ({
+    default: module.CompanyProfilePage,
+  })),
+);
+const AttendancePage = lazy(() =>
+  import("../features/attendance/pages/AttendancePage").then((module) => ({
+    default: module.AttendancePage,
+  })),
+);
+const SignInPage = lazy(() =>
+  import("../features/auth/SignInPage").then((module) => ({
+    default: module.SignInPage,
+  })),
+);
+const ForgotPasswordPage = lazy(() =>
+  import("../features/auth/ForgotPasswordPage").then((module) => ({
+    default: module.ForgotPasswordPage,
+  })),
+);
+const ActivateAccountPage = lazy(() =>
+  import("../features/auth/AccountTokenPages").then((module) => ({
+    default: module.ActivateAccountPage,
+  })),
+);
+const ResetPasswordPage = lazy(() =>
+  import("../features/auth/AccountTokenPages").then((module) => ({
+    default: module.ResetPasswordPage,
+  })),
+);
+const AccountPage = lazy(() =>
+  import("../features/accounts/AccountPage").then((module) => ({
+    default: module.AccountPage,
+  })),
+);
+const CompanyAccountPage = lazy(() =>
+  import("../features/accounts/CompanyAccountPage").then((module) => ({
+    default: module.CompanyAccountPage,
+  })),
+);
 
 const companyRoles = [
   UserRole.CompanyAdmin,
@@ -51,10 +112,38 @@ export const router = createBrowserRouter([
           </PublicRoute>
         ),
         children: [
-          { path: "login", element: <SignInPage /> },
-          { path: "forgot-password", element: <ForgotPasswordPage /> },
-          { path: "activate", element: <ActivateAccountPage /> },
-          { path: "reset-password", element: <ResetPasswordPage /> },
+          {
+            path: "login",
+            element: (
+              <LazyPage>
+                <SignInPage />
+              </LazyPage>
+            ),
+          },
+          {
+            path: "forgot-password",
+            element: (
+              <LazyPage>
+                <ForgotPasswordPage />
+              </LazyPage>
+            ),
+          },
+          {
+            path: "activate",
+            element: (
+              <LazyPage>
+                <ActivateAccountPage />
+              </LazyPage>
+            ),
+          },
+          {
+            path: "reset-password",
+            element: (
+              <LazyPage>
+                <ResetPasswordPage />
+              </LazyPage>
+            ),
+          },
         ],
       },
       { path: "unauthorized", element: <UnauthorizedPage /> },
@@ -67,7 +156,11 @@ export const router = createBrowserRouter([
         children: [
           {
             path: "workspace",
-            element: <RoleDashboardPage />,
+            element: (
+              <LazyPage>
+                <RoleDashboardPage />
+              </LazyPage>
+            ),
           },
           {
             element: (
@@ -78,7 +171,11 @@ export const router = createBrowserRouter([
             children: [
               {
                 path: "platform/companies/onboarding",
-                element: <CompanyOnboardingPage />,
+                element: (
+                  <LazyPage>
+                    <CompanyOnboardingPage />
+                  </LazyPage>
+                ),
               },
             ],
           },
@@ -91,13 +188,19 @@ export const router = createBrowserRouter([
             children: [
               {
                 path: "team",
-                element: <EmployeeDirectoryPage />,
+                element: (
+                  <LazyPage>
+                    <EmployeeDirectoryPage />
+                  </LazyPage>
+                ),
               },
               {
                 path: "team/new",
                 element: (
                   <PermissionGuard roles={employeeManagerRoles}>
-                    <EmployeeFormPage />
+                    <LazyPage>
+                      <EmployeeFormPage />
+                    </LazyPage>
                   </PermissionGuard>
                 ),
               },
@@ -105,23 +208,35 @@ export const router = createBrowserRouter([
                 path: "team/:employeeId/edit",
                 element: (
                   <PermissionGuard roles={employeeManagerRoles}>
-                    <EmployeeFormPage />
+                    <LazyPage>
+                      <EmployeeFormPage />
+                    </LazyPage>
                   </PermissionGuard>
                 ),
               },
               {
                 path: "team/:employeeId",
-                element: <EmployeeDetailPage />,
+                element: (
+                  <LazyPage>
+                    <EmployeeDetailPage />
+                  </LazyPage>
+                ),
               },
               {
                 path: "departments",
-                element: <DepartmentDirectoryPage />,
+                element: (
+                  <LazyPage>
+                    <DepartmentDirectoryPage />
+                  </LazyPage>
+                ),
               },
               {
                 path: "company/accounts",
                 element: (
                   <PermissionGuard roles={[UserRole.CompanyAdmin]}>
-                    <CompanyAccountPage />
+                    <LazyPage>
+                      <CompanyAccountPage />
+                    </LazyPage>
                   </PermissionGuard>
                 ),
               },
@@ -136,21 +251,37 @@ export const router = createBrowserRouter([
             children: [
               {
                 path: "company/profile",
-                element: <CompanyProfilePage />,
+                element: (
+                  <LazyPage>
+                    <CompanyProfilePage />
+                  </LazyPage>
+                ),
               },
               {
                 path: "leave",
-                element: <LeavesPage />,
+                element: (
+                  <LazyPage>
+                    <LeavesPage />
+                  </LazyPage>
+                ),
               },
               {
                 path: "attendance",
-                element: <AttendancePage />,
+                element: (
+                  <LazyPage>
+                    <AttendancePage />
+                  </LazyPage>
+                ),
               },
             ],
           },
           {
             path: "account",
-            element: <AccountPage />,
+            element: (
+              <LazyPage>
+                <AccountPage />
+              </LazyPage>
+            ),
           },
           { path: "forbidden", element: <ForbiddenPage /> },
           { path: "*", element: <NotFoundPage /> },

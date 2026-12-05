@@ -3,19 +3,24 @@ import { Logomark } from "../ui/Logomark";
 import { useAuth } from "../../features/auth/AuthProvider";
 import { getNavigationForRole, roleLabels } from "../../config/navigation";
 import { cn } from "../../lib/cn";
+import type { RefObject } from "react";
 
 interface SidebarProps {
+  sidebarRef: RefObject<HTMLElement | null>;
   mobileOpen: boolean;
   onNavigate: () => void;
 }
 
-export function Sidebar({ mobileOpen, onNavigate }: SidebarProps) {
+export function Sidebar({ sidebarRef, mobileOpen, onNavigate }: SidebarProps) {
   const { user } = useAuth();
   const navigation = getNavigationForRole(user?.role);
 
   return (
     <aside
+      ref={sidebarRef}
       className={cn("sidebar", mobileOpen && "sidebar--open")}
+      role={mobileOpen ? "dialog" : undefined}
+      aria-modal={mobileOpen ? true : undefined}
       aria-label="Main navigation"
     >
       <NavLink

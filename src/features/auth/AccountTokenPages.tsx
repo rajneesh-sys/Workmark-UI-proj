@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
@@ -21,9 +21,8 @@ import {
 } from "./login-schema";
 
 export function ActivateAccountPage() {
-  const [searchParams] = useSearchParams();
+  const token = useActionTokenFromUrl();
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const token = searchParams.get("token");
   const mutation = useMutation({
     mutationFn: (password: string) => activateAccount(token ?? "", password),
   });
@@ -146,10 +145,9 @@ export function ActivateAccountPage() {
 }
 
 export function ResetPasswordPage() {
-  const [searchParams] = useSearchParams();
+  const token = useActionTokenFromUrl();
   const navigate = useNavigate();
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const token = searchParams.get("token");
   const mutation = useMutation({
     mutationFn: (newPassword: string) =>
       confirmPasswordReset(token ?? "", newPassword),
@@ -284,6 +282,21 @@ export function ResetPasswordPage() {
 
 function isValidAccountToken(token: string | null): token is string {
   return token !== null && token.length >= 40 && token.length <= 64;
+}
+
+function useActionTokenFromUrl() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [token] = useState(() => searchParams.get("token"));
+
+  useLayoutEffect(() => {
+    if (!searchParams.has("token")) return;
+
+    const sanitizedParams = new URLSearchParams(searchParams);
+    sanitizedParams.delete("token");
+    setSearchParams(sanitizedParams, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  return token;
 }
 
 function getActivationErrorMessage(error: unknown): string {

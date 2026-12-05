@@ -23,7 +23,7 @@ operations.
 
 ```text
 src/
-  app/                 App composition, route tree, placeholders and status pages
+  app/                 App composition, route tree, lazy-load boundaries and status pages
   components/
     layout/            Application and public layouts, header and navigation
     ui/                Reusable shadcn/ui-style primitives (Radix + Tailwind)
@@ -62,6 +62,10 @@ scaffold guessed APIs merely to match a directory tree.
 
 ## Routing and roles
 
+Feature route pages and role dashboards are loaded lazily. `RouteLoadingFallback`
+provides a status announcement while chunks load and a reload action if a chunk
+fails. This keeps unrelated feature modules out of the initial route bundle.
+
 `ProtectedRoute` requires a memory session, `PublicRoute` keeps signed-in users out of public auth routes, and `PermissionGuard` checks explicit audited role sets. Successful login uses the backend `user.role` to enter `/workspace`, which dispatches to the corresponding role dashboard. Five role values are defined: `SUPER_ADMIN`, `COMPANY_ADMIN`, `HR`, `MANAGER`, and `EMPLOYEE`.
 
 HR is not equivalent to Company Admin: HR may create employee accounts but cannot create HR/Manager accounts, reactivate accounts, or update the company profile. Company Admin alone may provision HR/Manager accounts. Manager employee, leave, and attendance results are scoped by backend services to authorized direct reports. Employee self-service data uses self endpoints and does not accept a client-supplied employee ID. Super Admin can onboard companies and change the status of the company returned from onboarding, but company list/history and general analytics/reporting APIs are absent; the dashboard states these gaps rather than fabricating data.
@@ -87,4 +91,11 @@ unknown statuses and relies on the backend for final authorization.
 
 The backend uses a Bearer access token with no refresh flow. `AuthProvider` owns user state while the module-scoped token store owns the access token. A 401 on a request using the active token clears auth state and query cache; guarded routes redirect to sign-in. Logout attempts the backend's account-wide invalidation endpoint, then clears local auth state and sensitive cache even if the request fails.
 
-For details, see [API integration](./API_INTEGRATION.md) and [authentication implementation](./AUTHENTICATION_IMPLEMENTATION.md).
+The shared Axios client rejects requests before dispatch when production API
+configuration is missing, malformed, credential-bearing, or not HTTPS.
+Development may use an empty base URL or local HTTP. Activation/reset callback
+tokens are retained only in transient component state and removed from the
+address bar with replace navigation; deployment log redaction is still
+required because the initial document request contains the query string.
+
+For details, see [API integration](./API_INTEGRATION.md), [authentication implementation](./AUTHENTICATION_IMPLEMENTATION.md), [accessibility verification](./FRONTEND_ACCESSIBILITY.md), and [security hardening](./FRONTEND_SECURITY_HARDENING.md).

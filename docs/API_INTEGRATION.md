@@ -2,9 +2,12 @@
 
 ## Configuration
 
-`VITE_API_BASE_URL` is the single API base URL setting. Copy `.env.example` to `.env` and set the backend origin and `/api/v1` prefix for the environment. Vite variables are public build-time values; only non-secret routing configuration belongs there.
+`VITE_API_BASE_URL` is the single API base URL setting. Copy `.env.example` to `.env` and set the backend origin and `/api/v1` prefix for the environment. Vite variables are public build-time values; only non-secret routing configuration belongs there. Development permits an empty URL or local HTTP. Production requires an absolute HTTPS URL without embedded credentials, query, or fragment; otherwise API requests fail before network dispatch rather than falling back to the frontend origin.
 
 `src/services/api/api-client.ts` exports the Axios instance with a 15-second timeout and JSON accept header. Axios request cancellation uses the standard `AbortSignal` request option. Use this instance for all backend requests; do not create feature-specific Axios clients or duplicate endpoint/base URL strings in components.
+
+Configuration errors are normalized as safe `ApiError` values and are not
+retried by TanStack Query.
 
 ## Contracts
 
@@ -105,7 +108,7 @@ There is no dedicated open-session endpoint, so older open check-ins can only
 be confirmed by the backend on an action. See the [attendance contract audit](./ATTENDANCE_MANAGEMENT_AUDIT.md)
 for verified fields, status values, sorting, conflicts, and integration gaps.
 
-`login` validates the success envelope and response fields at runtime before the token or user enters application state. `/auth/me` returns a role, not granular permission claims; the client uses the audited role matrix for UX and does not infer extra permissions. Activation/reset pages read the action token from a `?token=` query parameter as a frontend callback convention; the backend does not define the email link format, so deployment/email templates must be coordinated.
+`login` validates the success envelope and response fields at runtime before the token or user enters application state. `/auth/me` returns a role, not granular permission claims; the client uses the audited role matrix for UX and does not infer extra permissions. Activation/reset pages capture the action token from the frontend `?token=` callback convention in transient state and remove it from the current URL. The backend does not define the email link format, so deployment/email templates must be coordinated. Hosting logs must redact the initial request query string; see [security hardening](./FRONTEND_SECURITY_HARDENING.md) and the [backend password-reset handoff](./BACKEND_SECURITY_HANDOFF.md).
 
 ## Errors and authorization
 

@@ -123,3 +123,13 @@ account response parsing drops optional setup-token fields. No live backend
 integration is claimed; automated frontend tests use isolated API mocks.
 Unsupported account discovery/reactivation and company listing/history remain
 unimplemented.
+
+## Phase 7 hardening scope
+
+Phase 7 adds no backend endpoints or business operations. It hardens the
+frontend callback-token URL handling and production API configuration,
+introduces route-level code splitting and recovery states, and improves
+keyboard access to the application shell. All existing endpoint contracts
+and role/tenant boundaries above remain unchanged. See the
+[hardening audit](./FRONTEND_HARDENING_AUDIT.md) and
+[security hardening report](./FRONTEND_SECURITY_HARDENING.md).

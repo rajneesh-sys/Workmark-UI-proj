@@ -15,6 +15,32 @@ describe("central API client", () => {
     expect(apiClient.defaults.timeout).toBe(15_000);
   });
 
+  it("does not send requests when the production API URL is invalid", async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(
+      environment,
+      "apiBaseUrlError",
+    );
+    Object.defineProperty(environment, "apiBaseUrlError", {
+      configurable: true,
+      value: "WorkMark is not configured to connect securely.",
+    });
+    const adapter: AxiosAdapter = vi.fn();
+
+    try {
+      await expect(
+        apiClient.get("/protected", { adapter }),
+      ).rejects.toMatchObject({
+        kind: "configuration",
+        message: "WorkMark is not configured to connect securely.",
+      });
+      expect(adapter).not.toHaveBeenCalled();
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(environment, "apiBaseUrlError", descriptor);
+      }
+    }
+  });
+
   it("keeps the bearer token in memory rather than browser storage", () => {
     setAccessToken("private-test-token");
 

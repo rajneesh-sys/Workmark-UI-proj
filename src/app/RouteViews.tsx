@@ -20,9 +20,18 @@ export function AppErrorBoundary() {
           The page could not be displayed. Try again, or return to the sign-in
           screen.
         </p>
-        <a className="button button--primary" href="/login">
-          Return to sign in
-        </a>
+        <div className="status-page__actions">
+          <button
+            className="button button--secondary"
+            type="button"
+            onClick={() => window.location.reload()}
+          >
+            Reload page
+          </button>
+          <a className="button button--primary" href="/login">
+            Return to sign in
+          </a>
+        </div>
         {import.meta.env.DEV && error instanceof Error ? (
           <pre className="status-page__dev-error">{error.message}</pre>
         ) : null}

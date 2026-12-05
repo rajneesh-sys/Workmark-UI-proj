@@ -2,7 +2,7 @@ export interface ApiErrorDetails {
   status: number | null;
   message: string;
   fieldErrors: Record<string, string>;
-  kind: "http" | "network" | "unknown";
+  kind: "http" | "network" | "unknown" | "configuration";
 }
 
 export class ApiError extends Error {

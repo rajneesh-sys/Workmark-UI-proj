@@ -29,6 +29,22 @@ These are intentional backend/API boundaries, not missing frontend promises.
 
 `POST /api/v1/auth/password-reset/confirm` currently applies `@Valid` to its request DTO, and the service validates the reset token and password policy. However, no controller/API regression test was found to verify request binding for invalid/missing fields. Password-reset confirmation is therefore development-only; preview/production builds do not submit it. Backend owners must verify invalid/missing/too-short DTO fields return HTTP 400 before this gate can be removed. Frontend validation is not a security fix.
 
+## Deployment-dependent token exposure
+
+Activation/reset action tokens are now captured into transient frontend state
+and removed from the URL after the initial document load. `index.html` sets a
+`no-referrer` meta policy, but the deployment must also send the corresponding
+HTTP response header, enforce HTTPS, set `Cache-Control: no-store` for
+callback responses, redact `token` query values from access, CDN, proxy,
+analytics, and error logs, and avoid third-party tracking on callback pages.
+Frontend code cannot prevent the first request URL from reaching hosting
+infrastructure. No production host, cache, tracking, or log pipeline has been
+verified; the overall finding remains open until those deployment controls
+are confirmed.
+
+Because action tokens are not persisted, reloading after URL cleanup loses the
+token; the user must open a fresh activation/reset link.
+
 ## Foundation implementation boundaries
 
 - Leave and attendance pages use audited backend contracts but have not been claimed as live-integrated without testing against a running backend.
@@ -37,4 +53,5 @@ These are intentional backend/API boundaries, not missing frontend promises.
 - Role guards affect UX only; server authorization remains mandatory.
 - CORS must be configured by backend deployment operators with exact frontend origins.
 - Browser smoke tests require Playwright Chromium to be installed locally.
+- No complete axe/WCAG scan, assistive-technology test, Lighthouse run, or production performance measurement has been performed.
 - The workspace was not a Git repository at the start of this work; remote and repository identity remain to be configured through the approved workflow.

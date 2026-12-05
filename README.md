@@ -11,11 +11,11 @@ The WorkMark frontend is a React + TypeScript application for the existing WorkM
 ## Setup
 
 ```powershell
-npm install
+npm ci
 Copy-Item .env.example .env
 ```
 
-Set `VITE_API_BASE_URL` in `.env` to the backend origin and API prefix for your environment, for example `http://localhost:8080/api/v1`. The value is not a secret. Do not put credentials, JWT signing keys, SMTP/database passwords, or other secrets in `VITE_*` variables.
+Set `VITE_API_BASE_URL` in `.env` to the backend origin and API prefix for your environment, for example `http://localhost:8080/api/v1`. Production builds require a valid absolute HTTPS URL; development supports local HTTP. The value is public routing configuration, not a secret. Do not put credentials, JWT signing keys, SMTP/database passwords, or other secrets in `VITE_*` variables.
 
 ## Commands
 
@@ -37,6 +37,7 @@ npm run build
 - React Router route groups with protected/public routing, five-role dashboard dispatch, and role-guarded employee/department/company pages.
 - Role-aware navigation built from the backend's five exact roles: Super Admin, Company Admin, HR, Manager, and Employee. HR is distinct from Company Admin.
 - Axios client with centralized base URL, timeout, in-memory bearer-token injection, safe API errors, cancellation support through Axios request signals, and terminal 401 session clearing.
+- Route pages and role dashboards are lazy-loaded with accessible loading and chunk-recovery states. The shell includes a skip-to-main link and keyboard-operable mobile navigation.
 - TanStack Query client and centralized resource query keys.
 - Authentication services use the audited `/auth/login`, `/auth/me`, `/auth/logout`, `/auth/password-reset/request`, `/auth/password-reset/confirm`, and `/auth/activate` contracts. No refresh flow is implemented.
 - Five API-backed role dashboards. Employee data uses self endpoints; manager data uses endpoints whose results the backend scopes to authorized direct reports; HR and Company Admin views remain separate.
@@ -55,9 +56,9 @@ npm run build
 
 The backend remains authoritative for authorization and tenant scope. Manager employee, leave, and attendance data is limited by backend service scope; frontend guards only shape navigation and UX. HR does not inherit Company Admin-only company-profile editing. Leave days are inclusive calendar days; the backend does not model weekends, holidays, or half-days. Policy and balance limits are enforced by the backend. Attendance has no dedicated open-session read, schedule, policy, regularization/approval flow, or company aggregate endpoint.
 
-The backend uses Bearer access tokens and has no refresh-token endpoint or HttpOnly-cookie contract. Access tokens remain in memory; reloading the page ends the session and requires sign-in again. Password-reset confirmation remains development-only until backend request-binding validation is independently verified with controller/API regression tests; client validation is not a security fix. There is no account directory/status endpoint, so account reactivation and invitation resend are not exposed. See [known limitations](./docs/KNOWN_LIMITATIONS.md).
+The backend uses Bearer access tokens and has no refresh-token endpoint or HttpOnly-cookie contract. Access tokens remain in memory; reloading the page ends the session and requires sign-in again. Activation and reset action tokens are removed from the URL after capture, but deployment must enforce HTTPS, no-referrer/no-store headers, query-string log redaction, and no third-party tracking on callback pages. Password-reset confirmation remains development-only until backend request-binding validation is independently verified with controller/API regression tests; client validation is not a security fix. There is no account directory/status endpoint, so account reactivation and invitation resend are not exposed. See [known limitations](./docs/KNOWN_LIMITATIONS.md), the [security hardening register](./docs/FRONTEND_SECURITY_HARDENING.md), and the [backend security handoff](./docs/BACKEND_SECURITY_HANDOFF.md).
 
-The backend audit and Phase 6 administration artifacts are in `docs/`. Read [frontend architecture](./docs/FRONTEND_ARCHITECTURE.md), [API integration](./docs/API_INTEGRATION.md), [backend/frontend coverage matrix](./docs/BACKEND_FRONTEND_COVERAGE_MATRIX.md), [administration audit](./docs/ADMINISTRATION_MANAGEMENT_AUDIT.md), [leave management audit](./docs/LEAVE_MANAGEMENT_AUDIT.md), [leave implementation](./docs/LEAVE_MANAGEMENT_IMPLEMENTATION.md), [attendance contract audit](./docs/ATTENDANCE_MANAGEMENT_AUDIT.md), [known limitations](./docs/KNOWN_LIMITATIONS.md), and [authentication implementation](./docs/AUTHENTICATION_IMPLEMENTATION.md) before extending these areas.
+The backend audit and Phase 6 administration artifacts are in `docs/`. Read [frontend architecture](./docs/FRONTEND_ARCHITECTURE.md), [API integration](./docs/API_INTEGRATION.md), [backend/frontend coverage matrix](./docs/BACKEND_FRONTEND_COVERAGE_MATRIX.md), [administration audit](./docs/ADMINISTRATION_MANAGEMENT_AUDIT.md), [leave management audit](./docs/LEAVE_MANAGEMENT_AUDIT.md), [leave implementation](./docs/LEAVE_MANAGEMENT_IMPLEMENTATION.md), [attendance contract audit](./docs/ATTENDANCE_MANAGEMENT_AUDIT.md), [known limitations](./docs/KNOWN_LIMITATIONS.md), [authentication implementation](./docs/AUTHENTICATION_IMPLEMENTATION.md), [accessibility verification](./docs/FRONTEND_ACCESSIBILITY.md), [performance notes](./docs/FRONTEND_PERFORMANCE.md), and [deployment readiness](./docs/DEPLOYMENT_READINESS.md) before extending these areas.
 
 ## Repository status
 

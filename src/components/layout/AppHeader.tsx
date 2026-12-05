@@ -10,6 +10,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
+import type { RefObject } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "../../services/api/ApiError";
 import { roleLabels } from "../../config/navigation";
@@ -20,6 +21,7 @@ import { useToast } from "../ui/Toast";
 interface AppHeaderProps {
   onMenuClick: () => void;
   onCollapseClick: () => void;
+  mobileMenuButtonRef: RefObject<HTMLButtonElement | null>;
   collapsed: boolean;
   mobileOpen: boolean;
 }
@@ -75,6 +77,7 @@ function Breadcrumbs() {
 export function AppHeader({
   onMenuClick,
   onCollapseClick,
+  mobileMenuButtonRef,
   collapsed,
   mobileOpen,
 }: AppHeaderProps) {
@@ -104,6 +107,7 @@ export function AppHeader({
   return (
     <header className="app-header">
       <button
+        ref={mobileMenuButtonRef}
         type="button"
         className="icon-button app-header__mobile-menu"
         aria-label={mobileOpen ? "Close navigation" : "Open navigation"}

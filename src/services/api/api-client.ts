@@ -16,6 +16,17 @@ export const apiClient: AxiosInstance = axios.create({
 });
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  if (environment.apiBaseUrlError) {
+    return Promise.reject(
+      new ApiError({
+        status: null,
+        message: environment.apiBaseUrlError,
+        fieldErrors: {},
+        kind: "configuration",
+      }),
+    );
+  }
+
   config.headers.set("Accept", "application/json");
   const token = getAccessToken();
   if (token) {
@@ -29,6 +40,10 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
+    if (error instanceof ApiError) {
+      return Promise.reject(error);
+    }
+
     if (axios.isAxiosError<ApiErrorResponse>(error)) {
       if (error.response?.status === 401) {
         const requestAuthorization =

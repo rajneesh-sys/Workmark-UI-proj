@@ -28,6 +28,12 @@ Use semantic elements and native form labeling. Dialogs, select, tooltip, and dr
 - Tablet: compact header/content padding; sidebar is mobile-drawer navigation under 800px.
 - Mobile: drawer/backdrop, compact profile menu, single-column page spacing, and no horizontal page overflow.
 - Sidebar collapse is available on desktop; its item text stays available to assistive technology.
+- The shell provides a skip-to-main link. On mobile, a closed navigation drawer is not focusable; Escape closes it and focus returns to its trigger.
+- Route loading and chunk-recovery states are announced with status/alert semantics.
+
+The route-loading/error copy uses `ink-700` for normal-text contrast. A full
+token-by-token WCAG audit has not been performed; see
+[accessibility verification](./FRONTEND_ACCESSIBILITY.md).
 
 ## Component inventory
 
