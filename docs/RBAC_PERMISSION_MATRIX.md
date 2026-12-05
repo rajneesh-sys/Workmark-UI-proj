@@ -5,28 +5,28 @@
 
 The backend role enum is exactly `SUPER_ADMIN`, `COMPANY_ADMIN`, `HR`, `MANAGER`, and `EMPLOYEE`. The prompt's assumed role list omits the implemented `HR` role; the frontend must include it. This matrix describes backend-enforced behavior. Frontend navigation/route guards are presentation only and never replace the server checks.
 
-| Module / operation | SUPER_ADMIN | COMPANY_ADMIN | HR | MANAGER | EMPLOYEE |
-|---|---|---|---|---|---|
-| Company onboarding | Create company and first admin | — | — | — | — |
-| Company profile read | — | Own company | Own company | Own company | Own company |
-| Company profile update | — | Own company | — | — | — |
-| Company activation/deactivation | Set status for a company | — | — | — | — |
-| Platform metrics endpoint | `SUPER_ADMIN` role required by security chain | — | — | — | — |
-| Employee create/update/status | — | Current company | Current company | — | — |
-| Employee directory/detail | — | All current-company employees | All current-company employees | Direct reports only | Own linked record via `GET /employees/me` only |
-| Employee login creation | — | Current company | Current company | — | — |
-| HR/manager login creation | — | Create HR or manager accounts | — | — | — |
-| Account reactivation | — | Current-company accounts, subject to preconditions | — | — | — |
-| Departments | — | List/read/create/update/delete in company | List/read/create/update/delete in company | List/read company departments | — |
-| Leave application | — | On behalf of accessible company employee | On behalf of accessible company employee | Direct reports only | Own linked employee only |
-| Leave request listing/history | — | Current company or specified company employee | Current company or specified company employee | Direct reports only | Own linked employee only |
-| Leave approval/rejection | — | Company-wide pending requests | Company-wide pending requests | Direct reports only | — |
-| Leave cancellation | — | Current company | Current company | Accessible direct-report requests | Own requests |
-| Leave policy/balance transaction administration | — | Own company | Own company | — | — |
-| Leave balance/ledger read | — | Current company | Current company | Direct reports only | Own linked employee only |
-| Attendance check-in/check-out | — | Current company employee | Current company employee | Direct reports only | Self-linked employee |
-| Attendance read/summary | — | Current company | Current company | Direct reports only | Own linked employee endpoints |
-| Attendance correction/history | — | Own company | Own company | — | — |
+| Module / operation                              | SUPER_ADMIN                                   | COMPANY_ADMIN                                      | HR                                            | MANAGER                           | EMPLOYEE                                       |
+| ----------------------------------------------- | --------------------------------------------- | -------------------------------------------------- | --------------------------------------------- | --------------------------------- | ---------------------------------------------- |
+| Company onboarding                              | Create company and first admin                | —                                                  | —                                             | —                                 | —                                              |
+| Company profile read                            | —                                             | Own company                                        | Own company                                   | Own company                       | Own company                                    |
+| Company profile update                          | —                                             | Own company                                        | —                                             | —                                 | —                                              |
+| Company activation/deactivation                 | Set status for a company                      | —                                                  | —                                             | —                                 | —                                              |
+| Platform metrics endpoint                       | `SUPER_ADMIN` role required by security chain | —                                                  | —                                             | —                                 | —                                              |
+| Employee create/update/status                   | —                                             | Current company                                    | Current company                               | —                                 | —                                              |
+| Employee directory/detail                       | —                                             | All current-company employees                      | All current-company employees                 | Direct reports only               | Own linked record via `GET /employees/me` only |
+| Employee login creation                         | —                                             | Current company                                    | Current company                               | —                                 | —                                              |
+| HR/manager login creation                       | —                                             | Create HR or manager accounts                      | —                                             | —                                 | —                                              |
+| Account reactivation                            | —                                             | Current-company accounts, subject to preconditions | —                                             | —                                 | —                                              |
+| Departments                                     | —                                             | List/read/create/update/delete in company          | List/read/create/update/delete in company     | List/read company departments     | —                                              |
+| Leave application                               | —                                             | On behalf of accessible company employee           | On behalf of accessible company employee      | Direct reports only               | Own linked employee only                       |
+| Leave request listing/history                   | —                                             | Current company or specified company employee      | Current company or specified company employee | Direct reports only               | Own linked employee only                       |
+| Leave approval/rejection                        | —                                             | Company-wide pending requests                      | Company-wide pending requests                 | Direct reports only               | —                                              |
+| Leave cancellation                              | —                                             | Current company                                    | Current company                               | Accessible direct-report requests | Own requests                                   |
+| Leave policy/balance transaction administration | —                                             | Own company                                        | Own company                                   | —                                 | —                                              |
+| Leave balance/ledger read                       | —                                             | Current company                                    | Current company                               | Direct reports only               | Own linked employee only                       |
+| Attendance check-in/check-out                   | —                                             | Current company employee                           | Current company employee                      | Direct reports only               | Self-linked employee                           |
+| Attendance read/summary                         | —                                             | Current company                                    | Current company                               | Direct reports only               | Own linked employee endpoints                  |
+| Attendance correction/history                   | —                                             | Own company                                        | Own company                                   | —                                 | —                                              |
 
 ## Enforcement details and restrictions
 
@@ -42,3 +42,20 @@ The backend role enum is exactly `SUPER_ADMIN`, `COMPANY_ADMIN`, `HR`, `MANAGER`
 ## Frontend navigation recommendation
 
 Use the `/auth/me` response as the current UX role source, refresh it through normal authenticated app loading, and maintain explicit role-to-navigation configuration derived from this matrix. Keep role labels separate from authorization logic; a hidden navigation item is not a security boundary. Do not show unsupported features as disabled pseudo-functionality.
+
+## Phase 4 leave interface
+
+The frontend `/leave` route is available only to Company Admin, HR, Manager,
+and Employee. Super Admin is excluded because leave endpoints require a tenant
+context. Employees see only self-service application, request history, their
+ledger-backed balances, and allowed cancellation actions. Managers see the
+pending queue returned by the direct-report endpoint and can look up only
+employees returned by the backend-scoped directory. Company Admin and HR see
+company-scoped pending requests and may access policy/balance administration;
+the HR interface does not expose unrelated Company Admin-only operations.
+
+Role checks hide navigation and actions for usability. Every request,
+employee ID, status transition, and balance operation remains subject to
+backend authorization and tenant validation. See
+[LEAVE_MANAGEMENT_AUDIT.md](./LEAVE_MANAGEMENT_AUDIT.md) for the exact
+endpoints and limitations.

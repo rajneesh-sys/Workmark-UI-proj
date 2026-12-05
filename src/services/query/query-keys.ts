@@ -20,8 +20,25 @@ export const queryKeys = {
     all: ["leave"] as const,
     list: (filters: Readonly<Record<string, string | number | undefined>>) =>
       ["leave", "list", filters] as const,
+    employeeList: (
+      employeeId: string,
+      filters: Readonly<Record<string, string | number | undefined>>,
+    ) => ["leave", "employee-list", employeeId, filters] as const,
+    pending: (filters: Readonly<Record<string, string | number | undefined>>) =>
+      ["leave", "pending", filters] as const,
     detail: (id: string) => ["leave", "detail", id] as const,
+    history: (
+      id: string,
+      filters: Readonly<Record<string, string | number | undefined>>,
+    ) => ["leave", "history", id, filters] as const,
+    policies: ["leave", "policies"] as const,
     myBalances: ["leave", "my-balances"] as const,
+    balances: (employeeId: string) =>
+      ["leave", "balances", employeeId] as const,
+    ledger: (
+      employeeId: string,
+      filters: Readonly<Record<string, string | number | undefined>>,
+    ) => ["leave", "ledger", employeeId, filters] as const,
   },
   attendance: {
     all: ["attendance"] as const,

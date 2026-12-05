@@ -131,10 +131,13 @@ export interface LeaveView {
   endDate: string;
   numberOfDays: number;
   reason: string;
-  status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+  status: LeaveStatus;
   approvedBy: string | null;
   createdAt: string;
 }
+
+export type LeaveStatus =
+  "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | (string & {});
 
 export interface LeaveBalanceView {
   employeeId: string;
@@ -144,6 +147,61 @@ export interface LeaveBalanceView {
   carryForwardLimitDays: number;
   carryForwardExpiryMonths: number;
   allowNegativeBalance: boolean;
+}
+
+export interface LeaveStatusHistoryView {
+  id: string;
+  leaveRequestId: string;
+  previousStatus: LeaveStatus | null;
+  newStatus: LeaveStatus;
+  actorId: string;
+  action: "SUBMITTED" | "APPROVED" | "REJECTED" | "CANCELLED";
+  comment: string;
+  actionAt: string;
+}
+
+export interface LeavePolicyRequest {
+  annualAllocationDays: number;
+  carryForwardLimitDays: number;
+  carryForwardExpiryMonths: number;
+  allowNegativeBalance: boolean;
+  active: boolean;
+}
+
+export interface LeavePolicyView extends LeavePolicyRequest {
+  id: string;
+  companyId: string;
+  leaveType: LeaveView["leaveType"];
+}
+
+export type LeaveTransactionType =
+  | "ALLOCATION"
+  | "ACCRUAL"
+  | "CONSUMPTION"
+  | "RESTORATION"
+  | "MANUAL_ADJUSTMENT"
+  | "CARRY_FORWARD"
+  | "EXPIRY";
+
+export interface LeaveBalanceTransactionRequest {
+  employeeId: string;
+  leaveType: Exclude<LeaveView["leaveType"], "UNPAID">;
+  transactionType: Exclude<LeaveTransactionType, "CONSUMPTION" | "RESTORATION">;
+  deltaDays: number;
+  reason: string;
+}
+
+export interface LeaveBalanceEntryView {
+  id: string;
+  employeeId: string;
+  leaveType: LeaveView["leaveType"];
+  transactionType: LeaveTransactionType;
+  deltaDays: number;
+  leaveRequestId: string | null;
+  actorId: string;
+  reason: string;
+  effectiveAt: string;
+  expiresAt: string | null;
 }
 
 export interface AttendanceView {

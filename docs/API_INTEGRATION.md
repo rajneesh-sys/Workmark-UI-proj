@@ -40,6 +40,32 @@ Feature services are under `src/features/*/*-api.ts`; API requests do not live i
 
 Employee list search supports the audited `search` parameter and pagination/sort fields. Department list uses only supported pagination/sort parameters. The client does not send tenant IDs. Employee creation/update includes only the audited `EmployeeRequest` fields. Employee creation does not create a login account.
 
+## Phase 4 leave endpoints
+
+The leave feature uses the single Axios client and typed services in
+`src/features/leaves/leaves-api.ts`. Successful payloads are runtime-validated
+against the audited envelope and DTO shapes. Queries pass TanStack Query's
+`AbortSignal`; mutations disable retry and invalidate the shared `leave` key
+prefix, refreshing Phase 3 dashboard leave data as well.
+
+| Workflow                | Endpoints used                                                                                                                                                     | Role/scope behavior                                                                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Employee self-service   | `POST /leaves`, `GET /leaves/mine`, `GET /leaves/balances/mine`, `GET /leaves/{id}/history`, `POST /leaves/{id}/cancel`                                            | Employee application omits `employeeId`; history and balances use authenticated identity. Cancellation appears only for pending requests or approved requests that are still before their start date in the company timezone. |
+| Approvals               | `GET /leaves/pending`, `POST /leaves/{id}/approve`, `POST /leaves/{id}/reject`                                                                                     | Company Admin/HR receive company pending requests; Managers receive direct-report requests only. Approve/reject require a nonblank comment.                                                                                   |
+| Scoped employee records | `GET /employees`, `GET /leaves/employee/{employeeId}`, `GET /leaves/balances/{employeeId}`, `GET /leaves/balances/{employeeId}/ledger`, `GET /leaves/{id}/history` | Manager employee choices are returned by the direct-report-scoped employee endpoint. Company Admin/HR employee choices are company-scoped. The backend validates every supplied ID.                                           |
+| Policy administration   | `GET /leaves/policies`, `PUT /leaves/policies/{leaveType}`                                                                                                         | Company Admin and HR only. The leave types are fixed backend enums. Nonzero carry-forward expiry is rejected by the current service.                                                                                          |
+| Balance administration  | `POST /leaves/balances/transactions`                                                                                                                               | Company Admin and HR only. Unpaid leave is excluded; backend validates employee status, active policy, transaction sign/type, allocation limits, carry-forward limits, and negative-balance rules.                            |
+
+Pageable leave requests use `page`, `size`, and `sort`, with zero-based pages,
+default size 20, and server cap 100. Request list sort fields are `startDate`,
+`endDate`, `numberOfDays`, `status`, `createdAt`, and `id`; status-history
+sorts by `actionAt`, `action`, `previousStatus`, `newStatus`, or `id`; ledger
+sorts by `effectiveAt`, `transactionType`, `leaveType`, `deltaDays`, or `id`.
+No leave search, status/date filter, company-wide all-status list, single
+request GET, or calendar endpoint exists. See
+[the verified leave contract audit](./LEAVE_MANAGEMENT_AUDIT.md) for request
+fields, transitions, and known gaps.
+
 `login` validates the success envelope and response fields at runtime before the token or user enters application state. `/auth/me` returns a role, not granular permission claims; the client uses the audited role matrix for UX and does not infer extra permissions. Activation/reset pages read the action token from a `?token=` query parameter as a frontend callback convention; the backend does not define the email link format, so deployment/email templates must be coordinated.
 
 ## Errors and authorization
@@ -50,4 +76,4 @@ Backend authorization and tenant filtering always decide access. Do not add tena
 
 ## Query conventions
 
-Use the shared `queryClient`, `queryKeys`, and `apiClient`. Keep queries cancellable by passing TanStack Query's `signal` to Axios. Mutations should use `retry: false` (default) and invalidate narrowly scoped keys after success. Auth mutations use TanStack Query and sensitive query data is cleared on logout, successful session establishment, or terminal 401.
+Use the shared `queryClient`, `queryKeys`, and `apiClient`. Keep queries cancellable by passing TanStack Query's `signal` to Axios. Mutations should use `retry: false` (default) and invalidate narrowly scoped keys after success. Leave mutations invalidate the resource prefix because status, balance, ledger, history, and dashboard data may all be affected; a 409 conflict also refreshes server state. Auth mutations use TanStack Query and sensitive query data is cleared on logout, successful session establishment, or terminal 401.

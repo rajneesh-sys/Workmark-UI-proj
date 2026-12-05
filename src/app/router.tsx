@@ -8,6 +8,7 @@ import { UserRole } from "../types/auth";
 import { ForbiddenPage, NotFoundPage, UnauthorizedPage } from "./status-pages";
 import { PlaceholderPage } from "./PlaceholderPage";
 import { RoleDashboardPage } from "../features/dashboard/RoleDashboardPage";
+import { LeavesPage } from "../features/leaves/pages/LeavesPage";
 import { EmployeeDirectoryPage } from "../features/employees/EmployeeDirectoryPage";
 import { EmployeeDetailPage } from "../features/employees/EmployeeDetailPage";
 import { EmployeeFormPage } from "../features/employees/EmployeeFormPage";
@@ -129,13 +130,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: "leave",
-                element: (
-                  <PlaceholderPage
-                    eyebrow="Time away"
-                    title="Leave"
-                    description="Leave actions and records will use the audited backend contract."
-                  />
-                ),
+                element: <LeavesPage />,
               },
               {
                 path: "attendance",

@@ -14,7 +14,7 @@ main.tsx
         └── protected application shell
 ```
 
-The app implements the authentication foundation, role-specific Phase 3 dashboards, and supported company/employee/department pages. Leave and attendance workflow routes remain placeholders; dashboard panels only read data from audited endpoints.
+The app implements the authentication foundation, role-specific dashboards, supported company/employee/department pages, and Phase 4 leave workflows. Attendance actions/corrections and other unsupported business workflows remain placeholders or read-only panels.
 
 ## Source organization
 
@@ -31,6 +31,7 @@ src/
     dashboard/         Five role-specific, API-backed dashboards and read-only panels
     departments/       Company-scoped department listing and Admin/HR CRUD
     employees/         Directory, details, Admin/HR CRUD, and manager-scoped reads
+    leaves/            Self-service, approvals, status history, policies, balances, and ledger
   lib/                 Shared helpers
   services/
     api/               Axios instance, error normalization and token adapter
@@ -40,7 +41,7 @@ src/
   types/               Verified backend request/response types
 ```
 
-Leave and attendance business workflows, reports, notifications, and unsupported platform views remain deferred. Do not scaffold guessed APIs merely to match a directory tree.
+Attendance workflows, reports, notifications, and unsupported platform views remain deferred. Do not scaffold guessed APIs merely to match a directory tree.
 
 ## UI and server state
 
@@ -48,6 +49,7 @@ Leave and attendance business workflows, reports, notifications, and unsupported
 - Backend state belongs in TanStack Query. Query keys identify resources/filters and deliberately do not accept tenant IDs. Feature service modules use the shared Axios client and receive query cancellation signals.
 - `ApiResponse<T>` and `PageResponse<T>` model the audited backend envelope and pagination fields.
 - The Axios client is the sole HTTP configuration point. Mutations disable automatic retries and invalidate only affected query keys.
+- Leave DTOs are runtime-validated against the audited envelope and resource schemas. Mutations do not optimistically change leave state; successful changes and stale-state conflicts invalidate the shared leave query prefix, including dashboard reads.
 - UI role checks use the backend role enum for navigation only. Every operation must handle backend authorization errors.
 
 ## Routing and roles
@@ -55,6 +57,8 @@ Leave and attendance business workflows, reports, notifications, and unsupported
 `ProtectedRoute` requires a memory session, `PublicRoute` keeps signed-in users out of public auth routes, and `PermissionGuard` checks explicit audited role sets. Successful login uses the backend `user.role` to enter `/workspace`, which dispatches to the corresponding role dashboard. Five role values are defined: `SUPER_ADMIN`, `COMPANY_ADMIN`, `HR`, `MANAGER`, and `EMPLOYEE`.
 
 HR is not equivalent to Company Admin: HR may maintain employee/department records but cannot update the company profile. Manager employee, leave, and attendance results are scoped by backend services to authorized direct reports. Employee self-service data uses self endpoints and does not accept a client-supplied employee ID. Super Admin can onboard companies, but company list/history and general analytics/reporting APIs are absent; the dashboard states these gaps rather than fabricating data.
+
+The `/leave` route is tenant-role guarded and dispatches to employee self-service or a staff workspace. Manager views use the backend's direct-report pending and employee-list scopes. Only HR and Company Admin see company policy and balance administration. The frontend hides unsupported actions for unknown request statuses and still relies on the backend for all final authorization and transition checks.
 
 ## API/auth lifecycle
 
