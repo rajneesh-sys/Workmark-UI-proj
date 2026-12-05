@@ -17,6 +17,9 @@ The Vite development server can start without the backend, but API-backed authen
 - `npm run test` — Vitest + React Testing Library tests.
 - `npm run build` — TypeScript checks and optimized Vite production output.
 - `npm run e2e` — Playwright browser smoke test, starts Vite on port 4173.
+- `npm run e2e:live` — separate live smoke suite; requires explicit target,
+  dedicated-test environment, five role accounts, and test-data authorization.
+  It is not part of default tests or CI.
 
 Install Playwright's browser once with `npx playwright install chromium` when needed. CI installs Chromium and runs unit tests and browser smoke separately.
 
@@ -40,6 +43,20 @@ Before a production build, set `VITE_API_BASE_URL` to an absolute HTTPS URL.
 Invalid production configuration prevents API requests before dispatch.
 Activation/reset email callback URLs must be coordinated with backend owners;
 hosting/CDN/proxy logs must redact query parameters named `token`.
+
+Live integration tests require `WORKMARK_LIVE_TESTS=true`,
+`WORKMARK_LIVE_ENVIRONMENT=dedicated-test`,
+`WORKMARK_LIVE_DATA_AUTHORIZATION=I_CONFIRM_DEDICATED_TEST_DATA`, dedicated
+frontend/API URLs, and credentials for all five roles. Inject these variables
+through an approved secret manager into the Playwright process; they are not
+read from `.env` files and must never be stored in Vite `VITE_*` variables.
+Use only authorized isolated test data. `.env.live.example` is a sanitized
+template and its placeholder `.invalid` target is rejected. Review the
+[live test plan](./LIVE_INTEGRATION_TEST_PLAN.md) before execution.
+
+The Phase 8 live suite is currently blocked because no authorized target,
+credentials, isolated tenant fixtures, or data authorization are available.
+No live requests have been made. See the [report](./LIVE_INTEGRATION_TEST_REPORT.md).
 
 ## Repository workflow
 

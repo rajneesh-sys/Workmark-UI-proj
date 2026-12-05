@@ -46,3 +46,16 @@ vulnerabilities, and no production source maps were found. Exact results are
 in [the hardening audit](./FRONTEND_HARDENING_AUDIT.md). No production
 deployment, live backend, hosting headers, CORS configuration, or log
 redaction pipeline has been verified by this repository-only work.
+
+## Phase 8 live integration status
+
+The separate live smoke suite is prepared but has not been run. No authorized
+frontend/API target, role credentials, isolated tenants, or test-data
+authorization were supplied; no live requests were made. A live sign-off
+cannot be inferred from the existing mocked E2E suite or local build gates.
+
+Before release, complete the applicable checks in the
+[release acceptance matrix](./RELEASE_ACCEPTANCE_MATRIX.md), including
+tenant/direct-report authorization and deployment controls. Keep the
+password-reset confirmation gate closed until the backend criteria in the
+[security handoff](./BACKEND_SECURITY_HANDOFF.md) are met.

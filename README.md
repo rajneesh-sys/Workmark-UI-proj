@@ -30,6 +30,10 @@ npm run build
 ```
 
 `npm run e2e` launches the Vite development server and runs Playwright in Chromium. Install the browser once with `npx playwright install chromium` if it is not already available.
+`npm run e2e:live` is a separate, explicitly authorized suite; it is excluded
+from default tests and CI. It fails before browser/network activity unless a
+dedicated test environment, all five role accounts, and explicit test-data
+authorization are configured. See the [live test plan](./docs/LIVE_INTEGRATION_TEST_PLAN.md).
 
 ## Current implementation
 
@@ -57,6 +61,11 @@ npm run build
 The backend remains authoritative for authorization and tenant scope. Manager employee, leave, and attendance data is limited by backend service scope; frontend guards only shape navigation and UX. HR does not inherit Company Admin-only company-profile editing. Leave days are inclusive calendar days; the backend does not model weekends, holidays, or half-days. Policy and balance limits are enforced by the backend. Attendance has no dedicated open-session read, schedule, policy, regularization/approval flow, or company aggregate endpoint.
 
 The backend uses Bearer access tokens and has no refresh-token endpoint or HttpOnly-cookie contract. Access tokens remain in memory; reloading the page ends the session and requires sign-in again. Activation and reset action tokens are removed from the URL after capture, but deployment must enforce HTTPS, no-referrer/no-store headers, query-string log redaction, and no third-party tracking on callback pages. Password-reset confirmation remains development-only until backend request-binding validation is independently verified with controller/API regression tests; client validation is not a security fix. There is no account directory/status endpoint, so account reactivation and invitation resend are not exposed. See [known limitations](./docs/KNOWN_LIMITATIONS.md), the [security hardening register](./docs/FRONTEND_SECURITY_HARDENING.md), and the [backend security handoff](./docs/BACKEND_SECURITY_HANDOFF.md).
+
+Live integration verification is currently **blocked**: no approved target,
+role credentials, isolated test tenants, or explicit test-data authorization
+were provided. No live requests were made. See the [Phase 8 report](./docs/LIVE_INTEGRATION_TEST_REPORT.md)
+and [release acceptance matrix](./docs/RELEASE_ACCEPTANCE_MATRIX.md).
 
 The backend audit and Phase 6 administration artifacts are in `docs/`. Read [frontend architecture](./docs/FRONTEND_ARCHITECTURE.md), [API integration](./docs/API_INTEGRATION.md), [backend/frontend coverage matrix](./docs/BACKEND_FRONTEND_COVERAGE_MATRIX.md), [administration audit](./docs/ADMINISTRATION_MANAGEMENT_AUDIT.md), [leave management audit](./docs/LEAVE_MANAGEMENT_AUDIT.md), [leave implementation](./docs/LEAVE_MANAGEMENT_IMPLEMENTATION.md), [attendance contract audit](./docs/ATTENDANCE_MANAGEMENT_AUDIT.md), [known limitations](./docs/KNOWN_LIMITATIONS.md), [authentication implementation](./docs/AUTHENTICATION_IMPLEMENTATION.md), [accessibility verification](./docs/FRONTEND_ACCESSIBILITY.md), [performance notes](./docs/FRONTEND_PERFORMANCE.md), and [deployment readiness](./docs/DEPLOYMENT_READINESS.md) before extending these areas.
 

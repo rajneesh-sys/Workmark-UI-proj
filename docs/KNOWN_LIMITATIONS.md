@@ -55,3 +55,19 @@ token; the user must open a fresh activation/reset link.
 - Browser smoke tests require Playwright Chromium to be installed locally.
 - No complete axe/WCAG scan, assistive-technology test, Lighthouse run, or production performance measurement has been performed.
 - The workspace was not a Git repository at the start of this work; remote and repository identity remain to be configured through the approved workflow.
+
+## Phase 8 live verification
+
+- Live backend integration is **blocked**, not passed: this workspace has no
+  approved target URL, five role credentials, isolated test tenants, or
+  explicit test-data authorization.
+- No live backend requests, authentication attempts, writes, email access, or
+  deployment checks were performed. Existing mocked frontend tests are not
+  live integration evidence.
+- The opt-in `npm run e2e:live` harness currently verifies only the public
+  health endpoint and role-specific login/current-user identity. Tenant
+  isolation, direct-report negative cases, business mutations, and full
+  workflow acceptance remain unimplemented or unverified.
+- Do not run live tests against production or customer data. Follow the
+  [test plan](./LIVE_INTEGRATION_TEST_PLAN.md); release remains blocked by
+  the [acceptance matrix](./RELEASE_ACCEPTANCE_MATRIX.md).

@@ -61,3 +61,13 @@ remediate backend request validation.
 
 See the [hardening audit](./FRONTEND_HARDENING_AUDIT.md) and
 [deployment readiness requirements](./DEPLOYMENT_READINESS.md).
+
+## Phase 8 live security verification
+
+No live security or tenant-isolation testing was performed: an approved
+target, role credentials, isolated tenant fixtures, and explicit test-data
+authorization were unavailable. This is an unverified state, not evidence
+that a live vulnerability was or was not present. The opt-in live harness is
+prepared separately; review the [tenant verification matrix](./TENANT_ISOLATION_VERIFICATION.md)
+and [release acceptance matrix](./RELEASE_ACCEPTANCE_MATRIX.md) before
+sign-off. No live finding is confirmed in this phase.

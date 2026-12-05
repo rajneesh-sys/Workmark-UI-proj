@@ -119,3 +119,32 @@ Backend authorization and tenant filtering always decide access. Do not add tena
 ## Query conventions
 
 Use the shared `queryClient`, `queryKeys`, and `apiClient`. Keep queries cancellable by passing TanStack Query's `signal` to Axios. Mutations should use `retry: false` (default) and invalidate narrowly scoped keys after success. Leave mutations invalidate the resource prefix because status, balance, ledger, history, and dashboard data may all be affected; a 409 conflict also refreshes server state. Auth mutations use TanStack Query and sensitive query data is cleared on logout, successful session establishment, or terminal 401.
+
+## Live integration verification
+
+The opt-in Playwright live suite is run only with `npm run e2e:live`; it uses
+`playwright.live.config.ts` and `e2e/live/`, separate from the mocked
+`npm run e2e` suite and normal CI. The runner requires an explicit opt-in,
+dedicated-test environment marker, test-data authorization marker, HTTPS
+targets (local loopback HTTP is allowed), the exact `/api/v1` API prefix, and
+distinct role credentials for all five roles. It rejects placeholder
+`.invalid` URLs, disables retries/artifacts, and keeps TLS verification on.
+
+The live tests cover documented `GET /actuator/health`, then UI login and
+`GET /auth/me` for Super Admin, Company Admin, HR, Manager, and Employee. No
+business data is mutated. Logout is intentionally omitted because the
+backend invalidates all tokens for an account. Do not treat this smoke suite
+as tenant-isolation or full workflow acceptance; see the [test plan](./LIVE_INTEGRATION_TEST_PLAN.md)
+and [tenant verification matrix](./TENANT_ISOLATION_VERIFICATION.md).
+
+`WORKMARK_LIVE_*` variables are consumed by the Playwright Node process, not
+Vite, and are not loaded from a local env file. Inject them from an approved
+secret manager. `.env.live.example` contains only sanitized variable names
+and blocked placeholder `.invalid` targets. The local frontend's
+`VITE_API_BASE_URL`, if used, must independently point to the same API
+target. Never put passwords or tokens in `VITE_*` variables or test artifacts.
+
+Current Phase 8 status: **blocked; no live integration requests were made**.
+The [report](./LIVE_INTEGRATION_TEST_REPORT.md) records this as not executed,
+not passed. The password-reset confirmation release gate remains open as
+documented in the [backend security handoff](./BACKEND_SECURITY_HANDOFF.md).

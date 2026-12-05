@@ -133,3 +133,15 @@ keyboard access to the application shell. All existing endpoint contracts
 and role/tenant boundaries above remain unchanged. See the
 [hardening audit](./FRONTEND_HARDENING_AUDIT.md) and
 [security hardening report](./FRONTEND_SECURITY_HARDENING.md).
+
+## Phase 8 live integration preparation
+
+The separate `npm run e2e:live` suite is fail-closed, opt-in, and excluded
+from the mocked browser suite and standard CI. It contains a backend health
+smoke check and UI login/current-user role checks for all five roles. The
+suite was **not executed** because no approved live target, role credentials,
+isolated test data, or explicit authorization were available; no live
+integration is claimed. Tenant-boundary tests and supported business
+workflows remain unverified. See the [test plan](./LIVE_INTEGRATION_TEST_PLAN.md),
+[report](./LIVE_INTEGRATION_TEST_REPORT.md), and
+[tenant verification matrix](./TENANT_ISOLATION_VERIFICATION.md).
