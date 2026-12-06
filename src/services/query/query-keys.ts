@@ -2,6 +2,14 @@ export const queryKeys = {
   currentUser: ["auth", "me"] as const,
   company: {
     current: ["company", "current"] as const,
+    platform: {
+      all: ["company", "platform"] as const,
+      list: (filters: Readonly<Record<string, string | number | undefined>>) =>
+        ["company", "platform", "list", filters] as const,
+      summary: ["company", "platform", "summary"] as const,
+      detail: (id: string) => ["company", "platform", "detail", id] as const,
+      history: (id: string) => ["company", "platform", "history", id] as const,
+    },
   },
   employees: {
     all: ["employees"] as const,

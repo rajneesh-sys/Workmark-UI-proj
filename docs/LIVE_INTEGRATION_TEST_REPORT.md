@@ -17,14 +17,14 @@ tracked in the [defect register](./LIVE_INTEGRATION_DEFECT_REGISTER.md).
 
 ## Recovery and company-management contract review
 
-The supplied contract identifies backend commit
-`37b87392f5fe86deeebe195491aed9f1f29fec27`, matching the local source.
-Reset-request throttling produces a generic HTTP 202, not a 429; resend,
-company directory/details, administrator activation status, archive, restore,
-and deletion are not implemented. The frontend presents those gaps and
-supports retries, onboarding, and the existing post-onboarding active-status
-action. This is a source and mocked-test review, not live verification of
-the deployed backend or email delivery.
+The supplied implementation report, frontend contract, and OpenAPI document
+describe company directory, summary, details/history, lifecycle transitions,
+and pending-admin activation resend. Their content was used for the frontend
+integration; no live request or mutation was performed. The documents say
+their changes were uncommitted on base `cfa337f`, while the local backend
+checkout is clean at `af68e3a`. Confirm the deployed build and migration V15
+before live validation. Reset-request throttling continues to return generic
+HTTP 202; password-reset confirmation remains behind its release gate.
 
 ## Initial environment readiness (historical)
 

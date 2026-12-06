@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -19,10 +19,17 @@ import {
   CardTitle,
 } from "../../components/ui/Card";
 import { Button } from "../../components/ui/Button";
-import { ConfirmationDialog } from "../../components/ui/ConfirmationDialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Input } from "../../components/ui/Input";
 import { Textarea } from "../../components/ui/Textarea";
+import { queryKeys } from "../../services/query/query-keys";
 import type { CompanyRegistrationRequest, CompanyView } from "../../types/api";
 import { registerCompany, updateCompanyStatus } from "./companies-api";
 
@@ -58,6 +65,7 @@ function toRequest(values: OnboardingFormValues): CompanyRegistrationRequest {
 }
 
 export function CompanyOnboardingPage() {
+  const queryClient = useQueryClient();
   const [created, setCreated] = useState<{
     companyId: string;
     companyName: string;
@@ -65,6 +73,8 @@ export function CompanyOnboardingPage() {
     status: CompanyView["status"];
   } | null>(null);
   const [confirmingStatus, setConfirmingStatus] = useState(false);
+  const [statusReason, setStatusReason] = useState("");
+  const [statusReasonError, setStatusReasonError] = useState("");
   const form = useForm<OnboardingFormValues>({
     resolver: zodResolver(onboardingSchema),
     defaultValues: emptyValues,
@@ -85,17 +95,32 @@ export function CompanyOnboardingPage() {
     retry: false,
   });
   const statusMutation = useMutation({
-    mutationFn: (status: CompanyView["status"]) => {
+    mutationFn: ({
+      status,
+      reason,
+    }: {
+      status: CompanyView["status"];
+      reason: string;
+    }) => {
       if (!created)
         throw new Error("Company onboarding result is unavailable.");
-      return updateCompanyStatus(created.companyId, status);
+      return updateCompanyStatus(created.companyId, status, reason);
     },
     retry: false,
-    onSuccess: (company) => {
+    onSuccess: async (company) => {
       setCreated((current) =>
         current ? { ...current, status: company.status } : current,
       );
       setConfirmingStatus(false);
+      setStatusReason("");
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.company.platform.all,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.company.platform.summary,
+        }),
+      ]);
     },
   });
   const nextStatus = created?.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
@@ -103,6 +128,15 @@ export function CompanyOnboardingPage() {
     setCreated(null);
     mutation.mutate(toRequest(values));
   });
+  const submitStatusChange = () => {
+    const reason = statusReason.trim();
+    if (!reason || reason.length > 1000) {
+      setStatusReasonError("Enter a reason of 1 to 1000 characters.");
+      return;
+    }
+    setStatusReasonError("");
+    statusMutation.mutate({ status: nextStatus, reason });
+  };
 
   if (created) {
     return (
@@ -117,11 +151,11 @@ export function CompanyOnboardingPage() {
         <EmptyState
           icon={CheckCircle2}
           title="Company created"
-          description={`${created.companyName} was created. The initial administrator is ${created.adminEmail}. Ask them to check their inbox and spam folder for setup instructions, then visit /activate to set a password using their unexpired token. Delivery and activation status cannot be verified here, and resend is not currently available. Setup tokens are not displayed here.`}
+          description={`${created.companyName} was created. The initial administrator is ${created.adminEmail}. Ask them to check their inbox and spam folder for setup instructions, then visit /activate to set a password using their unexpired token. You can review current activation status and resend eligible setup instructions from Companies. Setup tokens are never displayed here.`}
           action={
             <div className="feature-page__actions">
-              <Badge tone={created.status === "ACTIVE" ? "green" : "neutral"}>
-                {created.status}
+              <Badge tone={created.status === "ACTIVE" ? "green" : "amber"}>
+                {created.status === "ACTIVE" ? "Active" : "Suspended"}
               </Badge>
               <Button
                 type="button"
@@ -130,8 +164,8 @@ export function CompanyOnboardingPage() {
               >
                 <Power size={16} aria-hidden="true" />
                 {created.status === "ACTIVE"
-                  ? "Deactivate company"
-                  : "Activate company"}
+                  ? "Suspend company"
+                  : "Reactivate company"}
               </Button>
               <Button
                 type="button"
@@ -148,34 +182,91 @@ export function CompanyOnboardingPage() {
             </div>
           }
         />
-        <ConfirmationDialog
+        <Dialog
           open={confirmingStatus}
-          onOpenChange={setConfirmingStatus}
-          title={
-            nextStatus === "INACTIVE"
-              ? "Deactivate this company?"
-              : "Activate this company?"
-          }
-          description={
-            nextStatus === "INACTIVE"
-              ? "Company users will be blocked from using the backend while the company is inactive. This action is scoped to the company created in this onboarding result."
-              : "This will allow users of this company to use the backend again. This action is scoped to the company created in this onboarding result."
-          }
-          confirmLabel={
-            statusMutation.isPending
-              ? "Updating…"
-              : nextStatus === "INACTIVE"
-                ? "Deactivate company"
-                : "Activate company"
-          }
-          destructive={nextStatus === "INACTIVE"}
-          isPending={statusMutation.isPending}
-          closeOnConfirm={false}
-          {...(statusMutation.error
-            ? { error: statusMutation.error.message }
-            : {})}
-          onConfirm={() => statusMutation.mutate(nextStatus)}
-        />
+          onOpenChange={(open) => {
+            setConfirmingStatus(open);
+            if (!open) {
+              setStatusReason("");
+              setStatusReasonError("");
+              statusMutation.reset();
+            }
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {nextStatus === "INACTIVE"
+                  ? "Suspend this company?"
+                  : "Reactivate this company?"}
+              </DialogTitle>
+              <DialogDescription>
+                {nextStatus === "INACTIVE"
+                  ? "Suspending blocks company accounts and invalidates their current sessions. Archiving is a separate action; restoring an archived company returns it to Suspended."
+                  : "Reactivation allows eligible company accounts to sign in again. Previously invalidated sessions remain invalid."}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="form-field">
+              <label
+                className="form-field__label"
+                htmlFor="onboarding-status-reason"
+              >
+                Reason (required)
+              </label>
+              <Textarea
+                id="onboarding-status-reason"
+                value={statusReason}
+                maxLength={1000}
+                rows={3}
+                aria-invalid={Boolean(statusReasonError)}
+                aria-describedby={
+                  statusReasonError
+                    ? "onboarding-status-reason-error"
+                    : undefined
+                }
+                onChange={(event) => {
+                  setStatusReason(event.target.value);
+                  setStatusReasonError("");
+                }}
+              />
+              {statusReasonError ? (
+                <span
+                  className="form-field__error"
+                  id="onboarding-status-reason-error"
+                >
+                  {statusReasonError}
+                </span>
+              ) : null}
+            </div>
+            {statusMutation.error ? (
+              <p className="form-alert" role="alert">
+                {statusMutation.error.message}
+              </p>
+            ) : null}
+            <div className="dialog-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={statusMutation.isPending}
+                onClick={() => setConfirmingStatus(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant={nextStatus === "INACTIVE" ? "danger" : "primary"}
+                disabled={statusMutation.isPending}
+                onClick={submitStatusChange}
+              >
+                {statusMutation.isPending
+                  ? "Updating…"
+                  : nextStatus === "INACTIVE"
+                    ? "Suspend company"
+                    : "Reactivate company"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }

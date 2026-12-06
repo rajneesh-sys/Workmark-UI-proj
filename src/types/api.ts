@@ -94,9 +94,56 @@ export interface CompanyView {
   phone: string | null;
   address: string | null;
   timeZoneId: string;
-  status: "ACTIVE" | "INACTIVE";
+  status: "ACTIVE" | "INACTIVE" | "ARCHIVED";
   createdAt: string;
   updatedAt: string;
+}
+
+export type PlatformCompanyStatus = "ACTIVE" | "SUSPENDED" | "ARCHIVED";
+export type CompanyAdminActivationStatus =
+  "ACTIVE" | "PENDING" | "EXPIRED" | "INACTIVE";
+
+export interface PlatformCompanyAdmin {
+  id: string;
+  name: string | null;
+  email: string;
+  activationStatus: CompanyAdminActivationStatus;
+}
+
+export interface PlatformCompany {
+  id: string;
+  companyName: string;
+  email: string;
+  phone: string | null;
+  address: string | null;
+  timeZoneId: string;
+  status: PlatformCompanyStatus;
+  createdAt: string;
+  updatedAt: string;
+  companyAdmin: PlatformCompanyAdmin | null;
+  employeeCount: number;
+}
+
+export interface PlatformCompanySummary {
+  totalCompanies: number;
+  activeCompanies: number;
+  suspendedCompanies: number;
+  archivedCompanies: number;
+  pendingAdminActivationCompanies: number;
+}
+
+export interface CompanyHistoryEntry {
+  id: string;
+  companyId: string;
+  previousStatus: PlatformCompanyStatus;
+  newStatus: PlatformCompanyStatus;
+  actorId: string;
+  changedAt: string;
+  reason: string | null;
+}
+
+export interface LifecycleReasonRequest {
+  reason: string;
 }
 
 export interface EmployeeRequest {

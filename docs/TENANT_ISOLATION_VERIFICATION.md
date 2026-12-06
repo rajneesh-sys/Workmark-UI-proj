@@ -20,13 +20,13 @@ enumeration. Use only fixture IDs returned by authorized setup flows.
 
 ## Verification matrix
 
-| Actor           | Positive check                                                                    | Negative check                                                                       | Expected boundary                                       | Status  |
-| --------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------- | ------- |
-| Company Admin A | Read/update `/companies/me`; read Company A employee/department data              | Attempt to use Company B employee, department, leave, or attendance identifiers      | Company A only; B resources denied or hidden by backend | Not run |
-| HR A            | Read/manage only capabilities granted to HR; operate within Company A             | Attempt Company Admin-only company-profile update and Company B resource access      | No Company Admin inheritance; Company A only            | Not run |
-| Manager A       | Read authorized direct-report records and permitted team leave/attendance views   | Request a same-company non-report by ID and attempt company-wide listing             | Authorized direct reports only                          | Not run |
-| Employee A1     | Read `/employees/me`, `/leaves/mine`, `/leaves/balances/mine`, `/attendance/mine` | Try another employee's resource identifiers where the contract permits an ID input   | Authenticated employee's own permitted data only        | Not run |
-| Super Admin     | Use only the audited platform operations                                          | Attempt tenant employee/leave/attendance APIs or unsupported company listing/history | No invented platform capabilities or tenant data access | Not run |
+| Actor           | Positive check                                                                    | Negative check                                                                         | Expected boundary                                       | Status  |
+| --------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------- |
+| Company Admin A | Read/update `/companies/me`; read Company A employee/department data              | Attempt to use Company B employee, department, leave, or attendance identifiers        | Company A only; B resources denied or hidden by backend | Not run |
+| HR A            | Read/manage only capabilities granted to HR; operate within Company A             | Attempt Company Admin-only company-profile update and Company B resource access        | No Company Admin inheritance; Company A only            | Not run |
+| Manager A       | Read authorized direct-report records and permitted team leave/attendance views   | Request a same-company non-report by ID and attempt company-wide listing               | Authorized direct reports only                          | Not run |
+| Employee A1     | Read `/employees/me`, `/leaves/mine`, `/leaves/balances/mine`, `/attendance/mine` | Try another employee's resource identifiers where the contract permits an ID input     | Authenticated employee's own permitted data only        | Not run |
+| Super Admin     | Use only the audited platform company operations                                  | Attempt tenant employee/leave/attendance APIs and verify tenant IDs cannot be selected | Platform company data only; no tenant operational data  | Not run |
 
 For each request, verify both status and response content. A 403/404 alone is
 not sufficient if the response still leaks foreign data. Do not infer access

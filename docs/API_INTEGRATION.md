@@ -31,38 +31,59 @@ The auth service uses only verified backend endpoints:
 | `POST /auth/employee-account`           | `{ employeeId }` → account identity; Company Admin/HR only                                     |
 | `POST /auth/company-account`            | HR `{ role, displayName, email }` or Manager `{ role, employeeId, email }`; Company Admin only |
 
-At backend commit `37b87392f5fe86deeebe195491aed9f1f29fec27`,
-password-reset requests return HTTP 202 with a generic success even for
-unknown accounts, cooldowns, existing unexpired reset tokens, and rate
-limits. A repeated request does not necessarily send a new email or replace
-the current token. The frontend permits retries but prevents concurrent
-submissions. The backend does not return HTTP 429 or Retry-After for this
-throttle; if a gateway returns HTTP 429, the frontend honors a valid
-Retry-After header when exposed to the browser. No fixed countdown is
-assumed. Reset confirmation remains behind the existing production release
-gate.
+In the supplied Phase 8 contract, password-reset requests return HTTP 202
+with a generic success even for unknown accounts, cooldowns, existing
+unexpired reset tokens, and rate limits. A repeated request does not
+necessarily send a new email or replace the current token. The frontend
+permits retries but prevents concurrent submissions. The backend does not
+return HTTP 429 or Retry-After for this throttle; if a gateway returns HTTP
+429, the frontend honors a valid Retry-After header when exposed to the
+browser. No fixed countdown is assumed. Reset confirmation remains behind
+the existing production release gate.
 
-The Super Admin Companies page explicitly reports the unavailable directory
-and links to onboarding. The backend at that commit provides no activation
-resend, activation-status, arbitrary company lookup, archive, restore, or
-delete API. Status is only `ACTIVE` or `INACTIVE`; the current UI acts only
-on the company returned by onboarding. No live operations were performed to
-verify the deployed backend version.
+The updated Super Admin Companies page uses the platform endpoints documented
+in the Phase 8 backend handoff: `GET /companies`, `/companies/summary`,
+`/{id}`, and `/{id}/history`; lifecycle `POST /{id}/suspend`, `/reactivate`,
+`/archive`, `/restore`; and `POST /{id}/admin/activation/resend`.
+Directory filters support only the audited search, status, page, size, and
+allowlisted sort fields. The backend excludes archived companies by default.
+All these routes are SUPER_ADMIN-only; role guards are UX controls and backend
+authorization remains authoritative.
+
+Platform directory/detail status is `ACTIVE`, `SUSPENDED`, or `ARCHIVED`.
+The older `CompanyView` response used by lifecycle operations retains
+`INACTIVE` for the suspended state. Restoring an archived company always
+returns it to Suspended; it does not reactivate it. Explicit lifecycle
+operations require a trimmed, nonblank reason of at most 1000 characters.
+The legacy `PATCH /companies/{id}/status` caller on the onboarding
+confirmation screen also sends the required `reason` query parameter.
+Lifecycle success invalidates directory, summary, detail, and history caches;
+no optimistic lifecycle updates are used.
+
+Resend queues a fresh setup token only for an eligible pending administrator
+of an active company. It never returns a token; the frontend displays status
+but does not claim delivery confirmation. The API can return 409 for
+ineligible state, 429 for resend cooldown, and 503 when SMTP delivery is not
+configured. Deployment must configure `WORKMARK_FRONTEND_BASE_URL`,
+production SMTP STARTTLS/hostname verification, the encrypted outbox key,
+V15 database migration, CORS/proxy settings, and callback URL/query
+redaction. Password-reset confirmation remains behind its existing production
+release gate. No live API/email behavior was verified by frontend tests.
 
 ## Phase 3 business endpoints
 
 Feature services are under `src/features/*/*-api.ts`; API requests do not live in presentation components. Every endpoint is relative to the configured `/api/v1` prefix.
 
-| Feature                    | Endpoints used                                                                                                                                    | Role/scope behavior                                                                                                                                                                                 |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Company onboarding/status  | `POST /companies`, `PATCH /companies/{id}/status?status=...`                                                                                      | Super Admin only. Status changes are limited to the company ID returned by the just-completed onboarding operation; no directory or arbitrary ID entry is provided. Setup tokens are not displayed. |
-| Company profile            | `GET /companies/me`, `PUT /companies/me`                                                                                                          | All tenant roles may read the authenticated company; only Company Admin may update it. Timezone changes require confirmation and invalidate company/attendance caches.                              |
-| Account settings           | `GET /auth/me`, `POST /auth/password`                                                                                                             | All authenticated roles; successful password change clears the memory session and query cache because backend tokens are invalidated.                                                               |
-| Account provisioning       | `POST /auth/employee-account`, `POST /auth/company-account`                                                                                       | Company Admin/HR create Employee accounts; Company Admin alone creates HR/Manager accounts. Setup-token fields are removed from parsed client results.                                              |
-| Employee management        | `GET /employees`, `GET /employees/{id}`, `GET /employees/me`, `POST /employees`, `PUT /employees/{id}`, `PATCH /employees/{id}/status?status=...` | Directory list/detail results are company-scoped for Admin/HR and direct-report-scoped for Manager. Employee self view uses `/employees/me`. Create/update/status are Admin/HR only.                |
-| Departments                | `GET /departments`, `GET /departments/{id}`, `POST /departments`, `PUT /departments/{id}`, `DELETE /departments/{id}`                             | Company-scoped. Manager read only; Admin/HR may create/update/delete.                                                                                                                               |
-| Employee dashboard         | `GET /leaves/mine`, `GET /leaves/balances/mine`, `GET /attendance/mine?from=&to=`                                                                 | Current employee only; no client-supplied employee ID.                                                                                                                                              |
-| Manager/Admin/HR dashboard | `GET /employees`, `GET /leaves/pending`, `GET /attendance/daily?date=`                                                                            | Manager scope is enforced by backend services; Admin/HR endpoints are company-scoped. These dashboard panels are read only.                                                                         |
+| Feature                        | Endpoints used                                                                                                                                                   | Role/scope behavior                                                                                                                                                                  |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Super Admin company management | `POST /companies`, `GET /companies`, `/companies/summary`, `/companies/{id}`, `/companies/{id}/history`, lifecycle POSTs, activation resend, legacy status PATCH | Super Admin only. Directory and history are platform-level; lifecycle reasons are mandatory. No deletion or company-code API. Setup tokens are not displayed.                        |
+| Company profile                | `GET /companies/me`, `PUT /companies/me`                                                                                                                         | All tenant roles may read the authenticated company; only Company Admin may update it. Timezone changes require confirmation and invalidate company/attendance caches.               |
+| Account settings               | `GET /auth/me`, `POST /auth/password`                                                                                                                            | All authenticated roles; successful password change clears the memory session and query cache because backend tokens are invalidated.                                                |
+| Account provisioning           | `POST /auth/employee-account`, `POST /auth/company-account`                                                                                                      | Company Admin/HR create Employee accounts; Company Admin alone creates HR/Manager accounts. Setup-token fields are removed from parsed client results.                               |
+| Employee management            | `GET /employees`, `GET /employees/{id}`, `GET /employees/me`, `POST /employees`, `PUT /employees/{id}`, `PATCH /employees/{id}/status?status=...`                | Directory list/detail results are company-scoped for Admin/HR and direct-report-scoped for Manager. Employee self view uses `/employees/me`. Create/update/status are Admin/HR only. |
+| Departments                    | `GET /departments`, `GET /departments/{id}`, `POST /departments`, `PUT /departments/{id}`, `DELETE /departments/{id}`                                            | Company-scoped. Manager read only; Admin/HR may create/update/delete.                                                                                                                |
+| Employee dashboard             | `GET /leaves/mine`, `GET /leaves/balances/mine`, `GET /attendance/mine?from=&to=`                                                                                | Current employee only; no client-supplied employee ID.                                                                                                                               |
+| Manager/Admin/HR dashboard     | `GET /employees`, `GET /leaves/pending`, `GET /attendance/daily?date=`                                                                                           | Manager scope is enforced by backend services; Admin/HR endpoints are company-scoped. These dashboard panels are read only.                                                          |
 
 Employee list search supports the audited `search` parameter and pagination/sort fields. Department list uses only supported pagination/sort parameters. The client does not send tenant IDs. Employee creation/update includes only the audited `EmployeeRequest` fields. Employee creation does not create a login account.
 
@@ -72,9 +93,9 @@ selected employee ID and email to the backend, which rechecks active status,
 tenant membership, and email. HR account creation accepts only the exact
 backend role/name/email fields. The frontend does not show account status,
 reactivation, invitation resend/history, or an account directory: no
-account-list/detail/status endpoint exists. The onboarding status action uses
-only the company ID returned by `POST /companies`; it does not enable company
-listing.
+account-list/detail/status endpoint exists. The onboarding confirmation still uses the just-created ID for its legacy
+status operation and includes the required reason. Platform lifecycle
+management is now available through the dedicated Super Admin Companies page.
 
 ## Phase 4 leave endpoints
 
@@ -126,7 +147,7 @@ There is no dedicated open-session endpoint, so older open check-ins can only
 be confirmed by the backend on an action. See the [attendance contract audit](./ATTENDANCE_MANAGEMENT_AUDIT.md)
 for verified fields, status values, sorting, conflicts, and integration gaps.
 
-`login` validates the success envelope and response fields at runtime before the token or user enters application state. `/auth/me` returns a role, not granular permission claims; the client uses the audited role matrix for UX and does not infer extra permissions. Activation/reset pages capture the action token from the frontend `?token=` callback convention in transient state and remove it from the current URL. The backend does not define the email link format, so deployment/email templates must be coordinated. Hosting logs must redact the initial request query string; see [security hardening](./FRONTEND_SECURITY_HARDENING.md) and the [backend password-reset handoff](./BACKEND_SECURITY_HANDOFF.md).
+`login` validates the success envelope and response fields at runtime before the token or user enters application state. `/auth/me` returns a role, not granular permission claims; the client uses the audited role matrix for UX and does not infer extra permissions. Activation/reset pages capture `/activate?token=...` and `/reset-password?token=...` in transient state and remove the token from the current URL. Backend email links use `WORKMARK_FRONTEND_BASE_URL`; configure it to the deployed frontend origin and ensure hosting logs redact the initial request query string. See [security hardening](./FRONTEND_SECURITY_HARDENING.md) and the backend repository's `docs/integration/BACKEND_IMPLEMENTATION_REPORT.md`.
 
 ## Errors and authorization
 

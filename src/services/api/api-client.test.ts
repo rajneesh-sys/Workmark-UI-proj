@@ -305,13 +305,15 @@ describe("central API client", () => {
       apiClient.get("/rate-limited", { adapter: rateLimitAdapter }),
     ).rejects.toMatchObject({
       status: 429,
-      message: "Too many attempts. Please wait a moment and try again.",
+      message:
+        "This action is temporarily rate-limited. Please wait and try again.",
     });
     await expect(
       apiClient.get("/server-error", { adapter: serverErrorAdapter }),
     ).rejects.toMatchObject({
       status: 503,
-      message: "WorkMark is having trouble right now. Please try again later.",
+      message:
+        "This service is temporarily unavailable. Please try again later.",
     });
   });
 

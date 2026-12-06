@@ -42,13 +42,14 @@ The backend is authoritative. No backend code is modified by this phase.
 
 - Super Admin can onboard a company using `POST /companies`; the response
   includes the newly created company ID. A new `Company` starts `ACTIVE`.
-- Super Admin can set `ACTIVE` or `INACTIVE` using
-  `PATCH /companies/{id}/status?status=...`; a changed transition is written
-  to history. There is no company listing, arbitrary company detail, or
-  history-read endpoint.
-- Therefore a lifecycle action can be scoped to the ID returned by the
-  current onboarding response, but no platform-wide company directory or
-  status-history UI can be built.
+- Super Admin can list/search/filter/paginate/sort companies, read company
+  details and lifecycle history, and read backend-derived summary counts
+  through the platform company APIs in the Phase 8 handoff.
+- Explicit suspend/reactivate/archive/restore operations require a reason and
+  write immutable history. Restore always returns to Suspended; legacy status
+  responses use `INACTIVE` to represent the directory's `SUSPENDED` state.
+- Eligible pending administrators can receive a new setup email through the
+  authenticated resend operation. The response never exposes the raw token.
 - Company Admin alone may update the authenticated company's profile.
   `timeZoneId` is optional at the backend and must be a valid Java
   `ZoneId`. Attendance dates use this company timezone. Changing it affects
@@ -67,8 +68,9 @@ The backend is authoritative. No backend code is modified by this phase.
 - Existing leave and attendance administration uses audited role/scope
   checks. The monthly attendance summary is one employee/month, not general
   analytics.
-- Super Admin has no company listing/history or general analytics API.
-  Actuator metrics are infrastructure diagnostics and are intentionally not
+- Super Admin company counts are supported only by the explicit
+  `GET /companies/summary` endpoint. General analytics/reporting remains
+  unsupported; Actuator metrics are infrastructure diagnostics and are not
   treated as product reporting.
 
 ## Implementation decisions

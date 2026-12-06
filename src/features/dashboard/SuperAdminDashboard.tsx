@@ -1,5 +1,4 @@
-import { Link } from "react-router-dom";
-import { Building2, FileClock, LineChart } from "lucide-react";
+import { Building2, LineChart } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -22,12 +21,17 @@ export function SuperAdminDashboard() {
         <CardHeader>
           <CardTitle>Supported platform actions</CardTitle>
           <CardDescription>
-            Company onboarding is available. The backend does not expose a
-            company listing or platform analytics API.
+            Review companies and administrator setup, or onboard a new company.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="quick-action-list">
+            <QuickAction
+              to="/platform/companies"
+              label="Manage companies"
+              description="Search companies, review lifecycle history, and manage status"
+              icon={Building2}
+            />
             <QuickAction
               to="/platform/companies/onboarding"
               label="Onboard a company"
@@ -37,23 +41,11 @@ export function SuperAdminDashboard() {
           </div>
         </CardContent>
       </Card>
-      <div className="dashboard-grid dashboard-grid--two">
-        <EmptyState
-          icon={FileClock}
-          title="Company history is unavailable"
-          description="The backend does not provide company status history, so no history timeline is shown."
-        />
-        <EmptyState
-          icon={LineChart}
-          title="Platform analytics are unavailable"
-          description="No user-facing analytics or reporting endpoint is available. No platform statistics are fabricated."
-        />
-      </div>
-      <p className="dashboard-note">
-        <Link to="/platform/companies/onboarding">
-          Continue to company onboarding
-        </Link>
-      </p>
+      <EmptyState
+        icon={LineChart}
+        title="Platform analytics are unavailable"
+        description="General user-facing analytics and reporting are not supported. Company summary counts are available in the Companies page; no other platform statistics are fabricated."
+      />
     </DashboardPage>
   );
 }

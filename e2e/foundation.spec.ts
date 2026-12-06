@@ -100,9 +100,99 @@ test("keeps the authenticated shell within common responsive viewports", async (
   }
 });
 
-test("shows the supported company entry without fabricating a directory", async ({
+test("shows backend-returned company records in the responsive Super Admin directory", async ({
   page,
 }) => {
+  const companyRecord = {
+    id: "company-id",
+    companyName: "Northwind Studio",
+    email: "hello@northwind.test",
+    phone: null,
+    address: "1 Market Street",
+    timeZoneId: "UTC",
+    status: "ACTIVE",
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    companyAdmin: {
+      id: "admin-id",
+      name: "Morgan Reed",
+      email: "admin@northwind.test",
+      activationStatus: "PENDING",
+    },
+    employeeCount: 8,
+  };
+  await page.route("**/api/v1/companies/summary", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        success: true,
+        message: "Summary",
+        data: {
+          totalCompanies: 1,
+          activeCompanies: 1,
+          suspendedCompanies: 0,
+          archivedCompanies: 0,
+          pendingAdminActivationCompanies: 1,
+        },
+        timestamp,
+      }),
+    });
+  });
+  await page.route("**/api/v1/companies/company-id/history", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        success: true,
+        message: "History",
+        data: [
+          {
+            id: "history-id",
+            companyId: "company-id",
+            previousStatus: "ACTIVE",
+            newStatus: "SUSPENDED",
+            actorId: "admin-id",
+            changedAt: timestamp,
+            reason: "Policy review",
+          },
+        ],
+        timestamp,
+      }),
+    });
+  });
+  await page.route("**/api/v1/companies/company-id", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        success: true,
+        message: "Company",
+        data: companyRecord,
+        timestamp,
+      }),
+    });
+  });
+  await page.route("**/api/v1/companies?**", async (route) => {
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get("page")).toBe("0");
+    expect(url.searchParams.get("size")).toBe("20");
+    expect(url.searchParams.get("sort")).toBe("createdAt,desc");
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        success: true,
+        message: "Companies",
+        data: {
+          content: [companyRecord],
+          pageNumber: 0,
+          pageSize: 20,
+          totalElements: 1,
+          totalPages: 1,
+          first: true,
+          last: true,
+        },
+        timestamp,
+      }),
+    });
+  });
   await signInAsSuperAdmin(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Open navigation" }).click();
@@ -112,10 +202,14 @@ test("shows the supported company entry without fabricating a directory", async 
   await companies.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Companies" })).toBeVisible();
-  await expect(page.getByText("Company directory unavailable")).toBeVisible();
+  await expect(page.getByText("Northwind Studio")).toBeVisible();
+  await expect(page.getByText("Morgan Reed")).toBeVisible();
+  await expect(page.getByText("Pending", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "View details" }).click();
+  await expect(page.getByText("Policy review")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Onboard a company" }),
-  ).toHaveAttribute("href", "/platform/companies/onboarding");
+    page.getByRole("button", { name: "Resend activation" }),
+  ).toBeVisible();
   expect(
     await page.locator("body").evaluate((body) => body.scrollWidth),
   ).toBeLessThanOrEqual(390);

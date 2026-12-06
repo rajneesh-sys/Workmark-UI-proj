@@ -36,7 +36,13 @@
 | `PUT /companies/me` | `COMPANY_ADMIN` | `CompanyRequest { companyName, email, phone?, address?, timeZoneId? }`; name/email required, length limits; optional timezone must be a valid IANA zone | `CompanyView` | Uses current tenant only; timezone omitted/null preserves existing timezone. |
 | `PATCH /companies/{id}/status` | `SUPER_ADMIN` | No body | `CompanyView` | UUID `id` path; required `status` query enum `ACTIVE` or `INACTIVE`. Changed transitions are written to `company_status_history`; no history-read endpoint exists. |
 
-There is **no** company list endpoint and no company-by-ID details endpoint. Super Admin can onboard companies and change their status but cannot retrieve platform company listings or status-history records through the current REST API.
+The Phase 8 backend handoff adds the Super Admin-only company directory,
+summary, company-by-ID detail, lifecycle history, explicit suspend/reactivate/
+archive/restore, and eligible-admin activation resend endpoints. Refer to the
+backend repository's `docs/integration/FRONTEND_API_CONTRACT.md` and
+`docs/integration/openapi.yaml` for the exact query fields, status mappings,
+reason constraints, and error responses. These deployed contracts have not
+been live-verified by the frontend suite.
 
 ## Employees (`EmployeeController`)
 

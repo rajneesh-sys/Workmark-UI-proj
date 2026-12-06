@@ -33,16 +33,20 @@ browser storage.
 
 ## Company lifecycle and profile
 
-| Backend endpoint                                       | Backend roles                        | Scope / contract                                                          | Frontend coverage                                                       |
-| ------------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `POST /companies`                                      | Super Admin                          | Creates company and first Company Admin; response includes new company ID | Existing onboarding; Phase 6 status action scoped to that response      |
-| `GET /companies/me`                                    | Company Admin, HR, Manager, Employee | Company derived from authenticated account                                | Existing profile read                                                   |
-| `PUT /companies/me`                                    | Company Admin                        | Own company only; optional IANA timezone                                  | Implemented: profile editor validates and confirms timezone changes     |
-| `PATCH /companies/{id}/status?status=ACTIVE\|INACTIVE` | Super Admin                          | Explicit company ID; writes status history                                | Implemented: confirmation-backed action only for onboarding response ID |
+| Backend endpoint                                            | Backend roles                        | Scope / contract                                                          | Frontend coverage                                                       |
+| ----------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `POST /companies`                                           | Super Admin                          | Creates company and first Company Admin; response includes new company ID | Existing onboarding; Phase 6 status action scoped to that response      |
+| `GET /companies`, `/summary`, `/{id}`, `/{id}/history`      | Super Admin                          | Platform directory, summary, details, and immutable lifecycle history     | Phase 8 company management page                                         |
+| `POST /companies/{id}/{suspend,reactivate,archive,restore}` | Super Admin                          | Lifecycle transitions require a reason; restore returns Suspended         | Phase 8 confirmation dialogs with reason validation                     |
+| `POST /companies/{id}/admin/activation/resend`              | Super Admin                          | Queues replacement setup token for eligible pending administrator         | Phase 8 confirmation flow; token is never returned to UI                |
+| `GET /companies/me`                                         | Company Admin, HR, Manager, Employee | Company derived from authenticated account                                | Existing profile read                                                   |
+| `PUT /companies/me`                                         | Company Admin                        | Own company only; optional IANA timezone                                  | Implemented: profile editor validates and confirms timezone changes     |
+| `PATCH /companies/{id}/status?status=ACTIVE\|INACTIVE`      | Super Admin                          | Explicit company ID; writes status history                                | Implemented: confirmation-backed action only for onboarding response ID |
 
-There is no company list, arbitrary company detail, or company status-history
-read endpoint. The frontend does not create a platform directory, status
-history view, or company-wide analytics.
+The Phase 8 backend handoff adds directory, summary, details/history,
+reason-required lifecycle transitions, and eligible administrator activation
+resend. General platform analytics beyond the explicit company summary remain
+unsupported.
 
 ## Employees
 
@@ -109,9 +113,9 @@ backend security chain. They are intentionally not used as product dashboard
 or company analytics APIs. Swagger/OpenAPI is operational tooling and is
 disabled by default in production.
 
-No endpoint exists for account listing/detail/status, invitation resend or
-history, generic account role changes, company listing/details/history,
-general reporting/analytics, notifications, or exports. These are documented
+No endpoint exists for account listing/detail/status, generic account role
+changes, permanent company deletion/purge, company codes, general
+reporting/analytics, notifications, or exports. These remain documented
 integration gaps rather than frontend-only features.
 
 ## Phase 6 coverage result
@@ -121,8 +125,8 @@ company-status, and confirmed timezone workflows are implemented. The frontend
 uses the centralized Axios client and exact request paths/fields above. New
 account response parsing drops optional setup-token fields. No live backend
 integration is claimed; automated frontend tests use isolated API mocks.
-Unsupported account discovery/reactivation and company listing/history remain
-unimplemented.
+Unsupported account discovery/reactivation remains unimplemented. Company
+listing/history are now implemented by the Phase 8 update above.
 
 ## Phase 7 hardening scope
 

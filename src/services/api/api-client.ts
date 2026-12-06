@@ -127,8 +127,17 @@ function getSafeMessage(status: number | null): string {
   if (status === 403) {
     return "You don’t have permission to complete this action.";
   }
+  if (status === 404) {
+    return "The requested record could not be found.";
+  }
+  if (status === 409) {
+    return "This action conflicts with the current data. Refresh and try again.";
+  }
   if (status === 429) {
-    return "Too many attempts. Please wait a moment and try again.";
+    return "This action is temporarily rate-limited. Please wait and try again.";
+  }
+  if (status === 503) {
+    return "This service is temporarily unavailable. Please try again later.";
   }
   if (status >= 500) {
     return "WorkMark is having trouble right now. Please try again later.";

@@ -25,11 +25,13 @@ or other live mutation was performed during this investigation.
 earlier preparation run, not the current user's reported live activity. Tenant
 isolation, complete role coverage, and deployment controls remain unverified.
 
-## Recovery and company-management contract reconciliation
+## Recovery and company-management contract reconciliation (superseded)
 
-The user-supplied API contract identifies backend commit
-`37b87392f5fe86deeebe195491aed9f1f29fec27`, matching the local backend
-checkout inspected read-only. The deployed version remains unverified.
+The supplied backend handoff describes implementation based on
+`cfa337f0234c67a8a7819e1a905bc80bf833dcdc`, while the local backend checkout
+is clean at `af68e3a7e1463529d272ebc7481de37565be1c19`. This is a handoff
+revision-metadata mismatch; confirm the deployed revision contains the
+documented implementation before live integration.
 
 | ID           | Classification          | Evidence and action                                                                                                                                                                                                                                       | Status                                             |
 | ------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -37,3 +39,26 @@ checkout inspected read-only. The deployed version remains unverified.
 | LIVE-REC-02  | Gateway integration     | The inspected backend does not return 429 for reset throttling or a Retry-After header. If an intermediary returns 429 with an exposed valid Retry-After, the UI waits until its deadline; absent or invalid headers do not create an invented countdown. | Implemented; mocked tests only                     |
 | LIVE-COMP-01 | Backend integration gap | No company list, arbitrary detail, admin activation-status, activation-resend, archive, restore, or deletion API exists in this commit.                                                                                                                   | Open; requires backend APIs and verified contracts |
 | LIVE-COMP-02 | Backend integration gap | Company status supports ACTIVE and INACTIVE only, with no dedicated suspension workflow. The existing confirmed action remains limited to the company returned by onboarding.                                                                             | Supported subset only; no live mutations performed |
+
+## Phase 8 company-management integration update
+
+The supplied backend handoff describes implementation based on
+`cfa337f0234c67a8a7819e1a905bc80bf833dcdc`, while the local backend checkout
+is clean at `af68e3a7e1463529d272ebc7481de37565be1c19`. This is a handoff
+revision-metadata mismatch; confirm the deployed revision contains the
+documented implementation before live integration.
+
+The new contract supports the platform directory, summary, company details,
+lifecycle history, reason-required suspend/reactivate/archive/restore, and
+eligible Company Admin activation resend. The frontend implements these
+operations with mocked tests only. Permanent deletion/purge and company codes
+remain unsupported. Restore returns a company to Suspended, not Active.
+
+Required live integration: in an authorized isolated environment, verify
+Super Admin-only list/detail/history, allowed filter/sort/page behavior,
+status transitions and mandatory reasons, token invalidation, restore-to-
+suspended semantics, activation resend/cooldown and delivered `/activate`
+links, SMTP/outbox behavior, and error responses. Do not test these against
+production/customer data or trigger resend/mutations without authorization.
+Keep the password-reset confirmation release gate open until staging security
+and deployment checks in the backend handoff are independently satisfied.

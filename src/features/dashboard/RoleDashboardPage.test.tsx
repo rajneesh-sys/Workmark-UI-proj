@@ -165,6 +165,9 @@ describe("role-specific dashboards", () => {
       screen.getByText("Platform analytics are unavailable"),
     ).toBeVisible();
     expect(
+      screen.getByRole("link", { name: /manage companies/i }),
+    ).toHaveAttribute("href", "/platform/companies");
+    expect(
       screen.getByRole("link", { name: /onboard a company/i }),
     ).toHaveAttribute("href", "/platform/companies/onboarding");
   });

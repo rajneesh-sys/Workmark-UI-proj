@@ -6,7 +6,7 @@ These are intentional backend/API boundaries, not missing frontend promises.
 
 - The backend has no refresh-token endpoint. The frontend uses an in-memory auth integration point; page reload loses the session.
 - No HttpOnly cookie authentication/BFF contract exists.
-- There is no company listing, company-by-ID detail, or company status-history read API. Super Admin can onboard companies but cannot see a platform company directory or status timeline.
+- Platform company directory, summary, detail, lifecycle history, lifecycle transitions, and eligible-admin activation resend are implemented by the backend handoff at `docs/integration/` in the backend repository. The deployment revision and live behavior still require confirmation.
 - General dashboards, company/platform analytics, reports/exports, and a notification feed are unsupported by the backend. Current role dashboards use only returned employee, department, leave, attendance, and company records; no fake production numbers or activity are displayed.
 - Manager access is direct-report only. The frontend must never broaden returned data to company-wide scope.
 - Attendance summary is one employee and one month, not a company-wide analytics API.
@@ -21,8 +21,8 @@ These are intentional backend/API boundaries, not missing frontend promises.
 - Employee activation and login-account creation are distinct backend workflows. Creating an employee does not create a login. Reactivating an employee record does not reactivate a previously deactivated linked account.
 - The backend has no account list, account detail/status, invitation resend/history, or generic role-change API. Company Admin account reactivation exists only when a valid account ID is already known, but the frontend has no supported source to discover eligible IDs and does not offer reactivation.
 - Account creation may return a setup token in development/test. The frontend deliberately strips it, so account setup delivery for non-production environments must be coordinated with backend delivery/configuration rather than relying on the UI to reveal the token.
-- The Super Admin UI supports onboarding and changing status only for the company ID returned from that onboarding request. There is no company listing/details/history API to identify and manage arbitrary companies safely in a platform directory.
-- Backend commit `37b87392f5fe86deeebe195491aed9f1f29fec27` has no Company Admin activation-status or activation-resend endpoint and no archive, restore, permanent deletion, or dedicated suspension operation. The Companies page explains these gaps; `INACTIVE` is not an archival state.
+- The Super Admin directory uses the documented status names ACTIVE, SUSPENDED, and ARCHIVED; existing CompanyView mutations return INACTIVE for SUSPENDED. Restore always returns an archived company to SUSPENDED, requiring a separate reasoned reactivation.
+- Permanent deletion/purge and company codes remain unsupported. Do not infer either from archive or restore.
 - Password-reset throttling at that backend commit returns a generic HTTP 202, including when no new message is sent. Its default cooldown is deployment-configurable and is not exposed to the client; the frontend only shows a countdown if a 429 response supplies an accessible valid Retry-After header.
 - HR can create Employee logins but cannot provision HR/Manager roles, reactivate accounts, or update company profile. Company Admin alone provisions HR/Manager accounts.
 - Company timezone changes are validated in the browser, confirmed with an attendance-impact notice, and then validated again by the backend. Historical attendance is not rewritten.

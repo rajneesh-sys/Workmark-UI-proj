@@ -13,9 +13,10 @@
   returned by `GET /auth/me` and change their password using
   `POST /auth/password`. Success clears the in-memory token, user context, and
   TanStack Query cache; the user must sign in again.
-- **Company status:** Super Admin can activate/deactivate only the company ID
-  returned by the successful onboarding response. The transition is
-  confirmation-backed; there is no company directory or history screen.
+- **Platform companies:** Super Admin can search/filter/page/sort the backend
+  directory, inspect administrator activation status and lifecycle history,
+  resend eligible setup email, and perform reasoned suspend/reactivate/archive/
+  restore transitions. Restoring returns the company to Suspended.
 - **Company timezone:** Company Admin profile updates validate an
   IANA-compatible timezone, explain the attendance effect, require
   confirmation when the timezone changes, and invalidate company and
@@ -29,7 +30,12 @@
 - `POST /auth/company-account`
 - `POST /companies` (existing onboarding; response ID retained for the
   narrowly scoped status action)
-- `PATCH /companies/{id}/status?status=ACTIVE|INACTIVE`
+- `GET /companies`, `/companies/summary`, `/companies/{id}`, and
+  `/companies/{id}/history`
+- `POST /companies/{id}/suspend|reactivate|archive|restore`
+- `POST /companies/{id}/admin/activation/resend`
+- `PATCH /companies/{id}/status?status=...&reason=...` (legacy onboarding
+  confirmation action)
 - `GET /companies/me` and `PUT /companies/me`
 - `GET /employees` for Company Admin manager-account candidate selection
 
