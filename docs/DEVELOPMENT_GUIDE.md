@@ -23,6 +23,16 @@ The Vite development server can start without the backend, but API-backed authen
 
 Install Playwright's browser once with `npx playwright install chromium` when needed. CI installs Chromium and runs unit tests and browser smoke separately.
 
+Mocked E2E starts its own Vite server on port 4173 with
+`VITE_API_BASE_URL=http://127.0.0.1:4173/api/v1`, overriding local and inherited
+Vite settings. It does not reuse an existing server. Import `test` and `expect`
+from `e2e/fixtures.ts` in every mocked spec: the per-context guard blocks
+unmatched API and external requests, reports external requests even when
+fulfilled by a page mock, and blocks service workers. Register endpoint mocks
+before navigation and use `route.fallback()` rather than `route.continue()` in
+page mocks so the guard remains effective. The separate opt-in live suite does
+not use these mocked fixtures.
+
 ## Conventions
 
 - Keep work feature-scoped and components small. Shared presentation pieces go in `components/ui`; shared layout in `components/layout`.

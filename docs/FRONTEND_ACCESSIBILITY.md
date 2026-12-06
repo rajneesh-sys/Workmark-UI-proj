@@ -7,6 +7,9 @@
 - The mobile navigation is removed from keyboard and accessibility navigation
   while closed, supports Escape to close, and returns focus to its trigger.
 - Route loading and route-load failure states expose status/alert semantics.
+- Company details and confirmation dialogs restore focus to the invoking
+  control when closed; if a lifecycle action removes that control, focus
+  returns to the details dialog.
 - Existing semantic landmarks, labeled forms, focus-visible styles, reduced
   motion support, and Radix-managed dialog/menu/select behavior remain in use.
 - Route-loading and error-description text use the darker `ink-700` token.
@@ -20,6 +23,8 @@ The authenticated application shell was checked after changes at 1440, 1024,
 width. The closed mobile navigation's keyboard-focus issue was fixed and
 regression-tested, including Escape close and focus return. The public sign-in
 page and an employee attendance page also pass mobile-width overflow checks.
+The company directory is checked at the same four widths, including keyboard
+opening and closing of its details and confirmation dialogs.
 
 ## Verification limits
 

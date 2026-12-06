@@ -1,9 +1,19 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, mockTenantDashboard, test } from "./fixtures";
 
 const timestamp = "2026-03-10T08:00:00Z";
+const companyId = "00000000-0000-4000-8000-000000000001";
+const adminId = "00000000-0000-4000-8000-000000000002";
+const superAdminId = "00000000-0000-4000-8000-000000000003";
 
 async function signInAsSuperAdmin(page: Page) {
   await page.route("**/auth/login", async (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({
+      email: "admin@example.test",
+      password: "test-password",
+    });
+    expect(route.request().headers()).not.toHaveProperty("authorization");
     await route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
@@ -14,7 +24,7 @@ async function signInAsSuperAdmin(page: Page) {
           tokenType: "Bearer",
           expiresIn: 3600,
           user: {
-            id: "super-admin-id",
+            id: superAdminId,
             companyId: null,
             employeeId: null,
             email: "admin@example.test",
@@ -29,7 +39,7 @@ async function signInAsSuperAdmin(page: Page) {
   await page.getByLabel("Email address").fill("admin@example.test");
   await page.getByRole("textbox", { name: "Password" }).fill("test-password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("**/workspace");
+  await expect(page).toHaveURL("/workspace");
   await expect(
     page.getByRole("heading", { name: "Platform administration" }),
   ).toBeVisible();
@@ -94,9 +104,25 @@ test("keeps the authenticated shell within common responsive viewports", async (
 
   for (const width of [1440, 1024, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(
-      await page.locator("body").evaluate((body) => body.scrollWidth),
-    ).toBeLessThanOrEqual(width);
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Math.max(
+            document.documentElement.scrollWidth,
+            document.body.scrollWidth,
+          ),
+        ),
+      )
+      .toBeLessThanOrEqual(width);
+    if (width <= 768) {
+      await expect(
+        page.getByRole("button", { name: "Open navigation" }),
+      ).toBeVisible();
+    } else {
+      await expect(
+        page.getByRole("link", { name: "Companies", exact: true }),
+      ).toBeVisible();
+    }
   }
 });
 
@@ -104,7 +130,7 @@ test("shows backend-returned company records in the responsive Super Admin direc
   page,
 }) => {
   const companyRecord = {
-    id: "company-id",
+    id: companyId,
     companyName: "Northwind Studio",
     email: "hello@northwind.test",
     phone: null,
@@ -114,7 +140,7 @@ test("shows backend-returned company records in the responsive Super Admin direc
     createdAt: timestamp,
     updatedAt: timestamp,
     companyAdmin: {
-      id: "admin-id",
+      id: adminId,
       name: "Morgan Reed",
       email: "admin@northwind.test",
       activationStatus: "PENDING",
@@ -138,28 +164,31 @@ test("shows backend-returned company records in the responsive Super Admin direc
       }),
     });
   });
-  await page.route("**/api/v1/companies/company-id/history", async (route) => {
-    await route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        success: true,
-        message: "History",
-        data: [
-          {
-            id: "history-id",
-            companyId: "company-id",
-            previousStatus: "ACTIVE",
-            newStatus: "SUSPENDED",
-            actorId: "admin-id",
-            changedAt: timestamp,
-            reason: "Policy review",
-          },
-        ],
-        timestamp,
-      }),
-    });
-  });
-  await page.route("**/api/v1/companies/company-id", async (route) => {
+  await page.route(
+    `**/api/v1/companies/${companyId}/history`,
+    async (route) => {
+      await route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          message: "History",
+          data: [
+            {
+              id: "00000000-0000-4000-8000-000000000004",
+              companyId,
+              previousStatus: "ACTIVE",
+              newStatus: "SUSPENDED",
+              actorId: superAdminId,
+              changedAt: timestamp,
+              reason: "Policy review",
+            },
+          ],
+          timestamp,
+        }),
+      });
+    },
+  );
+  await page.route(`**/api/v1/companies/${companyId}`, async (route) => {
     await route.fulfill({
       contentType: "application/json",
       body: JSON.stringify({
@@ -201,54 +230,81 @@ test("shows backend-returned company records in the responsive Super Admin direc
     .getByRole("link", { name: "Companies", exact: true });
   await companies.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Companies" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Companies", exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("Northwind Studio")).toBeVisible();
   await expect(page.getByText("Morgan Reed")).toBeVisible();
   await expect(page.getByText("Pending", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "View details" }).click();
+  for (const width of [1440, 1024, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Math.max(
+            document.documentElement.scrollWidth,
+            document.body.scrollWidth,
+          ),
+        ),
+      )
+      .toBeLessThanOrEqual(width);
+    await expect(page.getByText("Northwind Studio")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "View details" }),
+    ).toBeVisible();
+  }
+  const detailsButton = page.getByRole("button", { name: "View details" });
+  await detailsButton.focus();
+  await page.keyboard.press("Enter");
+  const details = page.getByRole("dialog", { name: "Northwind Studio" });
+  await expect(details).toBeVisible();
   await expect(page.getByText("Policy review")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Resend activation" }),
+    details.getByRole("button", { name: "Resend activation" }),
   ).toBeVisible();
   expect(
     await page.locator("body").evaluate((body) => body.scrollWidth),
   ).toBeLessThanOrEqual(390);
+  await page.keyboard.press("Escape");
+  await expect(details).not.toBeVisible();
+  await expect(detailsButton).toBeFocused();
 });
 
 test("rejects tenant users who navigate directly to platform companies", async ({
   page,
 }) => {
-  await page.route("**/api/v1/**", async (route) => {
-    if (route.request().url().endsWith("/auth/login")) {
-      await route.fulfill({
-        contentType: "application/json",
-        body: JSON.stringify({
-          success: true,
-          message: "OK",
-          data: {
-            accessToken: "test-access-token",
-            tokenType: "Bearer",
-            expiresIn: 3600,
-            user: {
-              id: "tenant-user",
-              companyId: "tenant",
-              employeeId: null,
-              email: "admin@example.test",
-              role: "COMPANY_ADMIN",
-            },
+  await mockTenantDashboard(
+    page,
+    "22222222-2222-4222-8222-222222222222",
+    "11111111-1111-4111-8111-111111111111",
+  );
+  await page.route("**/api/v1/auth/login", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        success: true,
+        message: "OK",
+        data: {
+          accessToken: "test-access-token",
+          tokenType: "Bearer",
+          expiresIn: 3600,
+          user: {
+            id: "33333333-3333-4333-8333-333333333333",
+            companyId: "22222222-2222-4222-8222-222222222222",
+            employeeId: null,
+            email: "admin@example.test",
+            role: "COMPANY_ADMIN",
           },
-          timestamp,
-        }),
-      });
-    } else {
-      await route.abort();
-    }
+        },
+        timestamp,
+      }),
+    });
   });
   await page.goto("/login");
   await page.getByLabel("Email address").fill("admin@example.test");
   await page.getByRole("textbox", { name: "Password" }).fill("test-password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("**/workspace");
+  await expect(page).toHaveURL("/workspace");
   await page.evaluate(() => {
     history.pushState(null, "", "/platform/companies");
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -261,10 +317,14 @@ test("loads protected route modules on demand and shows a loading fallback", asy
   page,
 }) => {
   let onboardingModuleRequests = 0;
+  let releaseModule: () => void = () => undefined;
+  const moduleGate = new Promise<void>((resolve) => {
+    releaseModule = resolve;
+  });
   await page.route("**/CompanyOnboardingPage.tsx*", async (route) => {
     onboardingModuleRequests += 1;
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    await route.continue();
+    await moduleGate;
+    await route.fallback();
   });
 
   await signInAsSuperAdmin(page);
@@ -273,9 +333,13 @@ test("loads protected route modules on demand and shows a loading fallback", asy
   await page
     .getByRole("link", { name: "Company onboarding", exact: true })
     .click();
-  await expect(
-    page.getByRole("status").getByText("Loading page…"),
-  ).toBeVisible();
+  try {
+    await expect(
+      page.getByRole("status").getByText("Loading page…"),
+    ).toBeVisible();
+  } finally {
+    releaseModule();
+  }
   await expect(
     page.getByRole("heading", { name: "Company onboarding" }),
   ).toBeVisible();

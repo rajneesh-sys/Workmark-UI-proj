@@ -20,7 +20,7 @@
     "vite.config.ts",
     "playwright.config.ts",
     "playwright.live.config.ts",
-    "e2e/live/**/*.ts",
+    "e2e/**/*.ts",
     "eslint.config.js"
   ]
 }

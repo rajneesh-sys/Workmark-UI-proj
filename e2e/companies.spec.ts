@@ -1,7 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const timestamp = "2026-12-06T00:00:00Z";
-const companyId = "company-id";
+const companyId = "00000000-0000-4000-8000-000000000001";
+const adminId = "00000000-0000-4000-8000-000000000002";
+const superAdminId = "00000000-0000-4000-8000-000000000003";
 
 test("Super Admin manages company activation and lifecycle with audited reasons", async ({
   page,
@@ -26,7 +28,7 @@ test("Super Admin manages company activation and lifecycle with audited reasons"
     createdAt: timestamp,
     updatedAt: timestamp,
     companyAdmin: {
-      id: "admin-id",
+      id: adminId,
       name: "Morgan Reed",
       email: "admin@northwind.test",
       activationStatus: "PENDING",
@@ -35,6 +37,12 @@ test("Super Admin manages company activation and lifecycle with audited reasons"
   });
 
   await page.route("**/api/v1/auth/login", async (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({
+      email: "admin@example.test",
+      password: "test-password",
+    });
+    expect(route.request().headers()).not.toHaveProperty("authorization");
     await route.fulfill({
       contentType: "application/json",
       body: JSON.stringify(
@@ -43,7 +51,7 @@ test("Super Admin manages company activation and lifecycle with audited reasons"
           tokenType: "Bearer",
           expiresIn: 3600,
           user: {
-            id: "super-admin-id",
+            id: superAdminId,
             companyId: null,
             employeeId: null,
             email: "admin@example.test",
@@ -80,6 +88,9 @@ test("Super Admin manages company activation and lifecycle with audited reasons"
     `**/api/v1/companies/${companyId}/admin/activation/resend`,
     async (route) => {
       expect(route.request().method()).toBe("POST");
+      expect(route.request().headers()["authorization"]).toBe(
+        "Bearer test-access-token",
+      );
       expect(route.request().postData()).toBeNull();
       activationResends += 1;
       await route.fulfill({
@@ -115,11 +126,11 @@ test("Super Admin manages company activation and lifecycle with audited reasons"
           status = "SUSPENDED";
         }
         history.unshift({
-          id: `history-${history.length + 1}`,
+          id: `00000000-0000-4000-8000-${String(history.length + 1).padStart(12, "0")}`,
           companyId,
           previousStatus,
           newStatus: status,
-          actorId: "super-admin-id",
+          actorId: superAdminId,
           changedAt: timestamp,
           reason: request.reason,
         });
@@ -183,20 +194,43 @@ test("Super Admin manages company activation and lifecycle with audited reasons"
   await page.getByLabel("Email address").fill("admin@example.test");
   await page.getByRole("textbox", { name: "Password" }).fill("test-password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL("**/workspace");
+  await expect(page).toHaveURL("/workspace");
+  await expect(
+    page.getByRole("heading", { name: "Platform administration" }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Companies", exact: true }).click();
   await expect(page.getByText("Northwind Studio")).toBeVisible();
   await page.getByRole("button", { name: "View details" }).click();
   const details = page.getByRole("dialog").first();
   await expect(details.getByText("Pending", { exact: true })).toBeVisible();
 
-  await details.getByRole("button", { name: "Resend activation" }).click();
+  const resendButton = details.getByRole("button", {
+    name: "Resend activation",
+  });
+  await resendButton.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(resendButton).toBeFocused();
+  await resendButton.click();
   await page
     .getByRole("dialog")
     .last()
     .getByRole("button", { name: "Resend activation" })
     .click();
   await expect.poll(() => activationResends).toBe(1);
+
+  const suspendButton = details.getByRole("button", { name: "Suspend" });
+  await suspendButton.focus();
+  await page.keyboard.press("Enter");
+  const reasonDialog = page.getByRole("dialog", { name: "Suspend company?" });
+  await reasonDialog.getByRole("button", { name: "Suspend" }).click();
+  await expect(
+    reasonDialog.getByText("Enter a reason of 1 to 1000 characters."),
+  ).toBeVisible();
+  expect(history).toHaveLength(0);
+  await page.keyboard.press("Escape");
+  await expect(reasonDialog).not.toBeVisible();
+  await expect(suspendButton).toBeFocused();
 
   for (const [actionName, reason] of [
     ["Suspend", "Approved suspension review"],
@@ -208,6 +242,12 @@ test("Super Admin manages company activation and lifecycle with audited reasons"
     const confirmation = page.getByRole("dialog").last();
     await confirmation.getByLabel("Reason (required)").fill(reason);
     await confirmation.getByRole("button", { name: actionName }).click();
+    if (actionName === "Suspend") {
+      await expect(
+        page.getByRole("dialog", { name: "Suspend company?" }),
+      ).not.toBeVisible();
+      await expect(details).toBeFocused();
+    }
   }
 
   await expect(details.getByText("Suspended", { exact: true })).toBeVisible();

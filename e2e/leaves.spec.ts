@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, mockTenantDashboard, test } from "./fixtures";
 
 const employeeId = "11111111-1111-4111-8111-111111111111";
 const leaveId = "22222222-2222-4222-8222-222222222222";
@@ -74,6 +75,7 @@ const leaveRequest = {
 
 test("employee can submit a self-scoped leave request", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await mockTenantDashboard(page, companyId, employeeId);
   await page.route("**/leaves/mine*", async (route) => {
     await route.fulfill({
       contentType: "application/json",
@@ -100,7 +102,7 @@ test("employee can submit a self-scoped leave request", async ({ page }) => {
   });
   await page.route("**/leaves", async (route) => {
     if (route.request().method() !== "POST") {
-      await route.continue();
+      await route.fallback();
       return;
     }
     const requestBody = route.request().postDataJSON() as Record<
@@ -135,6 +137,7 @@ test("employee can submit a self-scoped leave request", async ({ page }) => {
 test("manager can approve a pending request with a required comment", async ({
   page,
 }) => {
+  await mockTenantDashboard(page, companyId, employeeId);
   let approved = false;
   await page.route("**/leaves/pending*", async (route) => {
     await route.fulfill({

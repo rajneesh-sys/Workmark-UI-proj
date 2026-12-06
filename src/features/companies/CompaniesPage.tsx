@@ -8,7 +8,7 @@ import {
   ShieldAlert,
   UserRound,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Badge, type BadgeTone } from "../../components/ui/Badge";
 import {
@@ -181,6 +181,10 @@ export function CompaniesPage() {
   const [size, setSize] = useState(20);
   const [sort, setSort] = useState("createdAt,desc");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const detailsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const detailsDialogRef = useRef<HTMLDivElement | null>(null);
+  const lifecycleTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const resendTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [lifecycleTarget, setLifecycleTarget] =
     useState<LifecycleTarget | null>(null);
   const [reason, setReason] = useState("");
@@ -313,6 +317,20 @@ export function CompaniesPage() {
     resendMutation.reset();
   };
 
+  const restoreActionFocus = (
+    event: Event,
+    trigger: HTMLButtonElement | null,
+  ) => {
+    const target =
+      trigger?.isConnected && !trigger.disabled
+        ? trigger
+        : detailsDialogRef.current;
+    if (target?.isConnected) {
+      event.preventDefault();
+      target.focus();
+    }
+  };
+
   const columns: readonly DataTableColumn<PlatformCompany>[] = [
     {
       key: "companyName",
@@ -398,7 +416,8 @@ export function CompaniesPage() {
           type="button"
           size="sm"
           variant="secondary"
-          onClick={() => {
+          onClick={(event) => {
+            detailsTriggerRef.current = event.currentTarget;
             setSuccessMessage("");
             setSelectedId(company.id);
           }}
@@ -601,7 +620,11 @@ export function CompaniesPage() {
           if (!open) closeLifecycleDialog();
         }}
       >
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={(event) =>
+            restoreActionFocus(event, lifecycleTriggerRef.current)
+          }
+        >
           <DialogHeader>
             <DialogTitle>
               {lifecycleTarget
@@ -685,7 +708,16 @@ export function CompaniesPage() {
           if (!open) setSelectedId(null);
         }}
       >
-        <DialogContent className="company-details-dialog">
+        <DialogContent
+          ref={detailsDialogRef}
+          className="company-details-dialog"
+          onCloseAutoFocus={(event) => {
+            if (detailsTriggerRef.current?.isConnected) {
+              event.preventDefault();
+              detailsTriggerRef.current.focus();
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle>
               {detailQuery.data?.companyName ?? "Company details"}
@@ -790,7 +822,8 @@ export function CompaniesPage() {
                     <Button
                       type="button"
                       variant="danger"
-                      onClick={() => {
+                      onClick={(event) => {
+                        lifecycleTriggerRef.current = event.currentTarget;
                         setLifecycleTarget({
                           company: detailQuery.data!,
                           action: "suspend",
@@ -805,7 +838,8 @@ export function CompaniesPage() {
                     <Button
                       type="button"
                       variant="secondary"
-                      onClick={() => {
+                      onClick={(event) => {
+                        lifecycleTriggerRef.current = event.currentTarget;
                         setLifecycleTarget({
                           company: detailQuery.data!,
                           action: "archive",
@@ -823,7 +857,8 @@ export function CompaniesPage() {
                   <>
                     <Button
                       type="button"
-                      onClick={() => {
+                      onClick={(event) => {
+                        lifecycleTriggerRef.current = event.currentTarget;
                         setLifecycleTarget({
                           company: detailQuery.data!,
                           action: "reactivate",
@@ -837,7 +872,8 @@ export function CompaniesPage() {
                     <Button
                       type="button"
                       variant="secondary"
-                      onClick={() => {
+                      onClick={(event) => {
+                        lifecycleTriggerRef.current = event.currentTarget;
                         setLifecycleTarget({
                           company: detailQuery.data!,
                           action: "archive",
@@ -854,7 +890,8 @@ export function CompaniesPage() {
                 {detailQuery.data.status === "ARCHIVED" ? (
                   <Button
                     type="button"
-                    onClick={() => {
+                    onClick={(event) => {
+                      lifecycleTriggerRef.current = event.currentTarget;
                       setLifecycleTarget({
                         company: detailQuery.data!,
                         action: "restore",
@@ -875,7 +912,10 @@ export function CompaniesPage() {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={() => setResendTarget(detailQuery.data!)}
+                    onClick={(event) => {
+                      resendTriggerRef.current = event.currentTarget;
+                      setResendTarget(detailQuery.data!);
+                    }}
                   >
                     <Mail size={15} aria-hidden="true" />
                     Resend activation
@@ -918,7 +958,11 @@ export function CompaniesPage() {
           if (!open) closeResendDialog();
         }}
       >
-        <DialogContent>
+        <DialogContent
+          onCloseAutoFocus={(event) =>
+            restoreActionFocus(event, resendTriggerRef.current)
+          }
+        >
           <DialogHeader>
             <DialogTitle>Resend activation email?</DialogTitle>
             <DialogDescription>

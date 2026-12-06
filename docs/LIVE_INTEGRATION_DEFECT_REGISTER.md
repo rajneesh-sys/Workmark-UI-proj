@@ -62,3 +62,14 @@ links, SMTP/outbox behavior, and error responses. Do not test these against
 production/customer data or trigger resend/mutations without authorization.
 Keep the password-reset confirmation release gate open until staging security
 and deployment checks in the backend handoff are independently satisfied.
+
+## Phase 8 mocked E2E remediation
+
+| ID          | Classification                | Evidence and status                                                                                                                                                                                                                                                                                                                                        |
+| ----------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E2E-ENV-01  | Test isolation defect         | Mocks depended on the API base path and a reused or locally configured Vite server; unmatched requests could escape. The mocked suite now starts its own loopback server and blocks/report unexpected requests. See the [remediation report](./integration/FRONTEND_E2E_REMEDIATION_REPORT.md) for reproduction results and the baseline network incident. |
+| E2E-A11Y-02 | Frontend accessibility defect | Company details and nested action confirmations did not restore focus to their invoking controls. Fixed and covered by keyboard E2E checks.                                                                                                                                                                                                                |
+| E2E-RESP-03 | Unverified reported failure   | The reported shell overflow failure did not reproduce in controlled baseline runs. The expanded viewport checks pass; the original failure cause remains unknown.                                                                                                                                                                                          |
+
+These mocked results do not close any live backend, tenant isolation,
+deployment, or password-reset security gate above.

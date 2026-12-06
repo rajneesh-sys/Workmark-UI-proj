@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, mockTenantDashboard, test } from "./fixtures";
 
 const employeeId = "11111111-1111-4111-8111-111111111111";
 const companyId = "22222222-2222-4222-8222-222222222222";
@@ -56,6 +57,7 @@ test("employee attendance is responsive and reads only self-scoped data", async 
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await mockTenantDashboard(page, companyId, employeeId);
   await page.route("**/companies/me", async (route) => {
     await route.fulfill({
       contentType: "application/json",
