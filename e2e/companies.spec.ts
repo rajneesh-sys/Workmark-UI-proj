@@ -209,7 +209,15 @@ test("Super Admin manages company activation and lifecycle with audited reasons"
   });
   await resendButton.focus();
   await page.keyboard.press("Enter");
+  const resendDialog = page.getByRole("dialog", {
+    name: "Resend activation email?",
+  });
+  await expect(resendDialog).toBeVisible();
+  await expect(
+    resendDialog.getByRole("button", { name: "Cancel" }),
+  ).toBeFocused();
   await page.keyboard.press("Escape");
+  await expect(resendDialog).not.toBeVisible();
   await expect(resendButton).toBeFocused();
   await resendButton.click();
   await page
