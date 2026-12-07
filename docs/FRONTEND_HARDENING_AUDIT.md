@@ -1,5 +1,9 @@
 # WorkMark frontend hardening audit
 
+> Historical pre-implementation findings below describe the code and evidence
+> available at audit time. For the current password-reset contract and release
+> gate, see [the backend security handoff](./BACKEND_SECURITY_HANDOFF.md).
+
 ## Scope and evidence
 
 This pre-implementation audit covers the Phase 0–6 frontend, package manifest
@@ -25,7 +29,7 @@ and tenant isolation are authoritative.
 | WFH-03 | 🟡 MEDIUM | `src/config/environment.ts` accepts an empty or arbitrary `VITE_API_BASE_URL`; an empty Axios `baseURL` makes requests relative to the frontend origin, and an insecure production URL is not rejected. No production misrouting was observed in this local checkout.                     |       9/10 | Validate API configuration and reject invalid production requests before network dispatch; require HTTPS for production API origins while retaining local development behavior.                                           |
 | WFH-04 | ⚪ LOW    | At 390 px and 768 px, the off-canvas sidebar is visually translated away but remains `visibility: visible`; a focused check confirmed its first navigation link can still receive keyboard focus while closed.                                                                            |       9/10 | Hide the closed mobile sidebar from keyboard and accessibility navigation, add Escape-to-close behavior, and retest shell navigation.                                                                                     |
 | WFH-05 | ⚪ LOW    | The application shell has a main landmark but no skip-to-main-content link.                                                                                                                                                                                                               |      10/10 | Add a visible-on-focus skip link and make the main landmark focusable as its destination.                                                                                                                                 |
-| WFH-06 | 🟡 MEDIUM | The backend password-reset confirmation request-validation gap remains independently unverified: the current backend audit records `@Valid`, but no controller/API binding regression test. The frontend correctly gates confirmation to development builds.                              |      10/10 | Preserve the production gate and backend acceptance criteria in the security register; do not treat frontend validation as remediation.                                                                                   |
+| WFH-06 | 🟡 MEDIUM | At audit time, the backend password-reset confirmation request-validation gap was independently unverified: the backend audit recorded `@Valid`, but no controller/API binding regression test. The frontend gated confirmation to development builds.                                    |      10/10 | Preserve a fail-closed production gate until the deployed backend and its operational readiness are verified; do not treat frontend validation as remediation.                                                            |
 
 No confirmed exploitable vulnerability was identified by the read-only
 security review. The URL-token concern is a deployment-dependent exposure
@@ -103,9 +107,8 @@ no-referrer` and `Cache-Control: no-store` headers, exclude/sanitize
    action-token query strings from hosting/CDN/proxy/access logs, and ensure
    no third-party tracking loads on callback pages. Frontend URL replacement
    cannot prevent the initial document request from reaching hosting logs.
-2. Keep password-reset confirmation disabled outside development until
-   backend owners verify malformed/missing DTO fields return HTTP 400 before
-   service execution and test valid boundary input.
+2. Keep password-reset confirmation disabled until the compatible deployed
+   backend and operational controls have been verified and release-approved.
 3. Configure `VITE_API_BASE_URL` to the correct HTTPS API origin and `/api/v1`
    prefix for production. The value is public routing configuration, not a
    secret.
@@ -121,7 +124,7 @@ no-referrer` and `Cache-Control: no-store` headers, exclude/sanitize
 | WFH-03 | Fixed                                                                            | Production API configuration now requires a valid absolute HTTPS URL and invalid configuration rejects requests before dispatch. Environment tests cover invalid/missing production values; local development retains empty/local HTTP support.                                                                                                                                   |
 | WFH-04 | Fixed                                                                            | Closed mobile navigation is removed from keyboard focus; Escape closes the drawer and focus returns to its trigger. The keyboard flow passes in Playwright.                                                                                                                                                                                                                       |
 | WFH-05 | Fixed                                                                            | A skip link targets the focusable main landmark and is keyboard-tested in Playwright.                                                                                                                                                                                                                                                                                             |
-| WFH-06 | Open backend acceptance gate                                                     | Password-reset confirmation remains unavailable outside development until backend request-binding behavior is verified with controller/API regression tests. No backend code was changed.                                                                                                                                                                                         |
+| WFH-06 | Backend contract verified; deployed-backend gate remains                         | Backend commit `6d43d867ef4934178e684fee5f9f80c40448cc2d` documents request-binding, expiry, replay, and revocation tests. The backend acceptance report says no deployed revision was tested. Frontend confirmation remains default-off until deployment, queue/worker, delivery, and security checks are approved.                                                              |
 
 ### Post-change checks
 

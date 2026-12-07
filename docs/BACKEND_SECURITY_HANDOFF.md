@@ -1,92 +1,78 @@
-# Backend security handoff: password-reset request validation
+# Backend password-reset integration handoff
 
-## Status and scope
+## Status and evidence boundary
 
-Production password-reset confirmation remains disabled in the frontend.
-This handoff records an outstanding verification gate for backend owners; it
-does not assert that a backend vulnerability is confirmed. No backend source,
-configuration, or tests were changed in this frontend repository.
+The frontend integration follows backend commit
+`6d43d867ef4934178e684fee5f9f80c40448cc2d`, which is the head of
+[backend PR #2](https://github.com/rajneesh-sys/WorkMark/pull/2). GitHub
+reports that PR as merged. This proves neither that the commit is deployed nor
+that the production rollout and operational checks have passed. The backend
+security acceptance report explicitly says no deployed revision was tested and
+keeps frontend reset enablement unauthorized. The frontend flag therefore
+defaults to disabled.
 
-## Affected endpoint and request
+No backend source, configuration, migration, or tests were changed in this
+frontend repository.
 
-- Endpoint: `POST /api/v1/auth/password-reset/confirm`
-- Request DTO: `PasswordResetConfirmation { token, newPassword }`
-- Successful response: `ApiResponse<Void>`
+## Verified frontend contract
 
-The audited [backend API inventory](./BACKEND_API_INVENTORY.md) documents a
-token length of 40–64 characters and a new-password length of 12–72
-characters, in addition to the backend password policy. The
-[authentication flow audit](./AUTHENTICATION_FLOW.md) records that successful
-resets invalidate existing access tokens.
+The reviewed backend [frontend API contract](https://github.com/rajneesh-sys/WorkMark/blob/6d43d867ef4934178e684fee5f9f80c40448cc2d/docs/integration/FRONTEND_API_CONTRACT.md),
+[OpenAPI document](https://github.com/rajneesh-sys/WorkMark/blob/6d43d867ef4934178e684fee5f9f80c40448cc2d/docs/integration/openapi.yaml),
+and [password-reset acceptance report](https://github.com/rajneesh-sys/WorkMark/blob/6d43d867ef4934178e684fee5f9f80c40448cc2d/docs/integration/PASSWORD_RESET_SECURITY_ACCEPTANCE.md)
+define:
 
-## Existing evidence and verification gap
+- Public `POST /api/v1/auth/password-reset/request` with `{ "email": "..." }`.
+  An HTTP `202` is a generic acknowledgement and does not prove email
+  delivery. Eligible, unknown, inactive, suspended, archived, cooldown, and
+  account-throttled cases must not be distinguished in frontend UI. Valid
+  production/staging intake can return `503` while async intake is disabled
+  or the queue is full.
+- Public `POST /api/v1/auth/password-reset/confirm` with exactly
+  `{ "token": "...", "newPassword": "..." }`. HTTP `200` means confirmation
+  succeeded; success invalidates prior JWTs and requires a separate login.
+- Email is nonblank, valid, and at most 254 characters. Tokens are nonblank
+  and 40–64 characters. Passwords are nonblank, 12–72 Java characters and at
+  most 72 UTF-8 bytes; the backend also enforces its common/repetitive/
+  sequential password policy.
+- Both endpoints enforce a 4 KiB request-body cap. The request boundary
+  documents `400`, `413`, `429` for confirmation, `503` for unavailable reset
+  intake, and `500`. Confirmation attempts are rate-limited by IP. Reset
+  tokens expire, are single-use, and are revoked by password/account/tenant
+  security changes.
+- `developmentToken` may appear in development/test only. The frontend ignores
+  it and never renders or logs it.
 
-The backend audit documents report that the current controller applies
-`@Valid`, the DTO declares field constraints, and the service validates the
-password policy and reset-token validity. The same audits report service-level
-reset tests but no controller/API regression tests proving invalid request
-fields are rejected at the HTTP binding boundary. Therefore the presence of
-annotations and service checks is documented evidence, not proof that
-malformed HTTP requests are rejected before password-changing business logic.
+The backend PR includes controller-boundary integration tests for malformed
+and replayed confirmation requests, reset expiry/revocation, throttling,
+request-body limits (including chunked/multibyte bodies), and generic
+asynchronous intake behavior. These tests are evidence for the reviewed
+backend commit, not for the deployed service.
 
-This is a missing verification-coverage gap. It must not be described as a
-confirmed exploitable backend vulnerability unless testing demonstrates
-improper behavior.
+## Exact prerequisites before enabling the frontend flag
 
-Review of backend commit `57baa8743164e29f6a994411c6855466235c75a9`
-confirmed the controller's `@Valid` and DTO constraints, expiry check, and a
-service-level replay test. It did not establish passing HTTP-boundary tests
-for malformed, missing, expired, and reused tokens, nor that the reviewed
-commit is deployed. The production gate therefore remains closed.
+Do not set `VITE_PASSWORD_RESET_ENABLED=true` until backend and release owners
+confirm all of the following against the intended deployment:
 
-## Required controller/API regression tests
+1. The compatible backend image and migrations are deployed and healthy, and
+   no legacy reset workers can process the new queue format.
+2. The documented queue drain, migration, token revocation when required,
+   backup/restore, and rollback procedure has been rehearsed and completed.
+3. Async intake is enabled only on compatible replicas; queue capacity,
+   worker progress, outbox failures, and SMTP delivery are monitored.
+4. Authorized staging checks verify actual CORS/HTTPS, generic request
+   acknowledgements, throttling, expiry, replay, revoked tokens, JWT
+   invalidation, tenant isolation, and reset-email links using an authorized
+   test mailbox.
+5. Hosting and proxy controls redact callback query strings and provide
+   `Referrer-Policy: no-referrer` and `Cache-Control: no-store`; no third-party
+   tracking runs on callback pages.
+6. Release/security owners approve the exact deployed backend image/revision
+   and explicitly authorize a new frontend build with the gate enabled.
 
-Add tests through the controller/API boundary for:
+Do not send automated reset email to real production users as part of browser
+tests. Frontend validation and mocked API tests do not satisfy these backend
+or deployment prerequisites.
 
-1. Missing `token` and missing `newPassword`.
-2. Blank or whitespace-only `token` and `newPassword`.
-3. Malformed token lengths below 40 and above 64 characters.
-4. Password lengths below 12 and above 72 characters.
-5. Passwords that satisfy length limits but violate each applicable backend
-   password-policy rule.
-6. Boundary-valid token/password lengths and a policy-valid password with a
-   valid reset token.
-7. Expired and invalid reset tokens, asserting the backend's established
-   failure status and safe response contract.
-
-For every invalid DTO case, assert HTTP 400 and assert the reset service or
-password-changing business logic is not invoked. Also verify that no
-password state changes and that sensitive values are not included in logs or
-returned error details. For expired/invalid tokens with a structurally valid
-DTO, assert the backend's established failure status and safe response
-contract; do not infer a new status or response envelope from this handoff.
-
-The expected invalid-field response is HTTP 400 as documented by the
-backend audit. The exact error body should match the backend's existing
-validation exception contract and be verified by the backend tests rather
-than invented by the frontend.
-
-## Security acceptance criteria
-
-- Keep request DTO validation active at the controller boundary.
-- Missing, blank, malformed, too-short, too-long, and policy-violating input
-  returns HTTP 400 before reset business logic executes.
-- Invalid DTO input cannot change a password, consume a reset token, or
-  trigger account-token invalidation.
-- Boundary-valid DTO input reaches the service only after binding/validation;
-  successful reset and expired/invalid token behavior are covered at the API
-  boundary.
-- Error responses follow the established backend contract and do not expose
-  credentials, reset tokens, or internal exception details.
-- Backend owners confirm the tests pass in the target release.
-
-## Frontend release gate
-
-Do not enable password-reset confirmation outside development until backend
-owners provide evidence that the controller/API regression tests pass against
-the target backend release and meet the criteria above. Client-side Zod
-validation is for usability only and does not satisfy this gate.
-
-See [authentication implementation](./AUTHENTICATION_IMPLEMENTATION.md),
-[known limitations](./KNOWN_LIMITATIONS.md), and the
-[security hardening register](./FRONTEND_SECURITY_HARDENING.md).
+See [deployment readiness](./DEPLOYMENT_READINESS.md),
+[frontend security hardening](./FRONTEND_SECURITY_HARDENING.md), and the
+backend acceptance report linked above.

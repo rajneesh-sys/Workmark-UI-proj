@@ -16,7 +16,7 @@ jobs:
 
   build_and_deploy_job:
     needs: validate
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed' && !github.event.pull_request.draft)
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     name: Build and Deploy Job
 
@@ -33,6 +33,7 @@ jobs:
         env:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
           EXPECTED_API_ORIGIN: ${{ vars.EXPECTED_API_ORIGIN }}
+          VITE_PASSWORD_RESET_ENABLED: ${{ vars.VITE_PASSWORD_RESET_ENABLED }}
 
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_JOLLY_WAVE_05B752800 }}

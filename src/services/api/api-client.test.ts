@@ -165,6 +165,18 @@ describe("central API client", () => {
     });
   });
 
+  it("normalizes request timeouts without exposing adapter details", async () => {
+    const adapter: AxiosAdapter = (config) =>
+      Promise.reject(new AxiosError("timeout detail", "ECONNABORTED", config));
+
+    await expect(apiClient.get("/timeout", { adapter })).rejects.toMatchObject({
+      status: null,
+      kind: "network",
+      message:
+        "We couldn’t connect to WorkMark. Check your connection and try again.",
+    });
+  });
+
   it("does not clear the session or emit expiry for HTTP 403", async () => {
     setAccessToken("still-valid-token");
     const unauthorized = vi.fn();
@@ -278,6 +290,82 @@ describe("central API client", () => {
     }
   });
 
+  it("accepts generic asynchronous reset acknowledgements without a bearer token", async () => {
+    setAccessToken("existing-session-token");
+    const previousAdapter = apiClient.defaults.adapter;
+    apiClient.defaults.adapter = async (config) => {
+      expect(apiClient.getUri(config)).toContain(
+        "/auth/password-reset/request",
+      );
+      expect(config.method).toBe("post");
+      expect(config.headers.get("Authorization")).toBe(false);
+      expect(config.headers.get("Content-Type")).toMatch(/^application\/json/);
+      expect(JSON.parse(config.data as string)).toEqual({
+        email: "person@example.test",
+      });
+      return {
+        config,
+        status: 202,
+        statusText: "Accepted",
+        headers: new AxiosHeaders(),
+        data: {
+          success: true,
+          message: "If the account is eligible, instructions will be sent",
+          data: { developmentToken: "must-not-reach-ui" },
+          timestamp: "2026-01-01T00:00:00Z",
+        },
+      };
+    };
+
+    try {
+      await expect(
+        requestPasswordReset("person@example.test"),
+      ).resolves.toBeUndefined();
+      expect(getAccessToken()).toBe("existing-session-token");
+    } finally {
+      if (previousAdapter === undefined) delete apiClient.defaults.adapter;
+      else apiClient.defaults.adapter = previousAdapter;
+      setAccessToken(null);
+    }
+  });
+
+  it("serializes the exact public reset-confirmation DTO without bearer authentication", async () => {
+    setAccessToken("existing-session-token");
+    const previousAdapter = apiClient.defaults.adapter;
+    apiClient.defaults.adapter = async (config) => {
+      expect(apiClient.getUri(config)).toContain(
+        "/auth/password-reset/confirm",
+      );
+      expect(config.headers.get("Authorization")).toBe(false);
+      expect(JSON.parse(config.data as string)).toEqual({
+        token: "r".repeat(40),
+        newPassword: "  DifferentPassword2026  ",
+      });
+      return {
+        config,
+        status: 200,
+        statusText: "OK",
+        headers: new AxiosHeaders(),
+        data: {
+          success: true,
+          message: "Password reset; sign in again",
+          data: null,
+          timestamp: "2026-01-01T00:00:00Z",
+        },
+      };
+    };
+    try {
+      await expect(
+        confirmPasswordReset("r".repeat(40), "  DifferentPassword2026  "),
+      ).resolves.toBeUndefined();
+      expect(getAccessToken()).toBe("existing-session-token");
+    } finally {
+      if (previousAdapter === undefined) delete apiClient.defaults.adapter;
+      else apiClient.defaults.adapter = previousAdapter;
+      setAccessToken(null);
+    }
+  });
+
   it("clears an invalid token and emits only one expiry event for concurrent 401s", async () => {
     setAccessToken("expired-token");
     const unauthorized = vi.fn();
@@ -317,26 +405,28 @@ describe("central API client", () => {
     });
   });
 
-  it.each(["30", "Wed, 21 Oct 2037 07:28:00 GMT"])(
-    "exposes a valid 429 Retry-After deadline",
-    async (header) => {
-      const start = Date.now();
-      const adapter: AxiosAdapter = (config) => {
-        const error = createHttpError(config, 429, "Rate limited");
-        if (error.response) error.response.headers["retry-after"] = header;
-        return Promise.reject(error);
-      };
-      const error = await apiClient
-        .get("/rate-limited", { adapter })
-        .catch((value: unknown) => value);
-      expect(error).toMatchObject({ status: 429 });
-      expect(error).toHaveProperty("retryAt", expect.any(Number));
-      const expected = header === "30" ? start + 30_000 : Date.parse(header);
-      expect(
-        Math.abs((error as { retryAt: number }).retryAt - expected),
-      ).toBeLessThan(1000);
-    },
-  );
+  it.each([
+    "30",
+    "Wed, 21 Oct 2037 07:28:00 GMT",
+    "Sunday, 21-Oct-37 07:28:00 GMT",
+    "Sun Oct 21 07:28:00 2037",
+  ])("exposes a valid 429 Retry-After deadline", async (header) => {
+    const start = Date.now();
+    const adapter: AxiosAdapter = (config) => {
+      const error = createHttpError(config, 429, "Rate limited");
+      if (error.response) error.response.headers["retry-after"] = header;
+      return Promise.reject(error);
+    };
+    const error = await apiClient
+      .get("/rate-limited", { adapter })
+      .catch((value: unknown) => value);
+    expect(error).toMatchObject({ status: 429 });
+    expect(error).toHaveProperty("retryAt", expect.any(Number));
+    const expected = header === "30" ? start + 30_000 : Date.parse(header);
+    expect(
+      Math.abs((error as { retryAt: number }).retryAt - expected),
+    ).toBeLessThan(1000);
+  });
 
   it("ignores malformed Retry-After values", async () => {
     const adapter: AxiosAdapter = (config) => {

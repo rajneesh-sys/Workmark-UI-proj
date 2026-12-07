@@ -23,13 +23,20 @@ These are intentional backend/API boundaries, not missing frontend promises.
 - Account creation may return a setup token in development/test. The frontend deliberately strips it, so account setup delivery for non-production environments must be coordinated with backend delivery/configuration rather than relying on the UI to reveal the token.
 - The Super Admin directory uses the documented status names ACTIVE, SUSPENDED, and ARCHIVED; existing CompanyView mutations return INACTIVE for SUSPENDED. Restore always returns an archived company to SUSPENDED, requiring a separate reasoned reactivation.
 - Permanent deletion/purge and company codes remain unsupported. Do not infer either from archive or restore.
-- Password-reset throttling at that backend commit returns a generic HTTP 202, including when no new message is sent. Its default cooldown is deployment-configurable and is not exposed to the client; the frontend only shows a countdown if a 429 response supplies an accessible valid Retry-After header.
+- Password-reset intake returns a generic HTTP 202 for eligible, unknown, and throttled requests when asynchronous intake is available; this does not prove email delivery. The frontend does not poll or automatically retry. Confirmation has a separate HTTP 429 attempt limit; Retry-After is honored when present and otherwise the UI uses an explicitly client-side delay.
 - HR can create Employee logins but cannot provision HR/Manager roles, reactivate accounts, or update company profile. Company Admin alone provisions HR/Manager accounts.
 - Company timezone changes are validated in the browser, confirmed with an attendance-impact notice, and then validated again by the backend. Historical attendance is not rewritten.
 
-## Backend security issue to track
+## Backend password-reset release gate
 
-`POST /api/v1/auth/password-reset/confirm` currently applies `@Valid` to its request DTO, and the service validates the reset token and password policy. However, no controller/API regression test was found to verify request binding for invalid/missing fields. Password-reset confirmation is therefore development-only; preview/production builds do not submit it. Backend owners must verify invalid/missing/too-short DTO fields return HTTP 400 before this gate can be removed. Frontend validation is not a security fix.
+The frontend contract and controller-boundary coverage were reviewed at
+backend commit `6d43d867ef4934178e684fee5f9f80c40448cc2d`. The backend
+acceptance report says no deployed revision was tested and operational rollout
+gates remain. The reset UI is production-capable but confirmation is disabled
+unless a new frontend build explicitly sets
+`VITE_PASSWORD_RESET_ENABLED=true` after compatible backend deployment,
+migration/worker, queue, SMTP, CORS, and security verification. Frontend
+validation does not replace backend password-policy enforcement.
 
 ## Deployment-dependent token exposure
 

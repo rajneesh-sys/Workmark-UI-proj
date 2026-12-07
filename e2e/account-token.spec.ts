@@ -37,17 +37,63 @@ test("recovery can be requested repeatedly and respects a Retry-After response",
   await page.goto("/forgot-password");
   await page.getByLabel("Email address").fill("person@example.test");
   await page.getByRole("button", { name: "Send instructions" }).click();
-  await expect(page.getByText(/if an eligible account matches/i)).toBeVisible();
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "password-reset instructions may be sent" }),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: "Request instructions again" })
     .click();
   await expect(page.getByRole("alert")).toContainText(
     "temporarily rate-limited",
   );
-  await expect(page.getByText(/try again in \d+ seconds/i)).toBeVisible();
+  await expect(
+    page.getByText(/wait \d+ seconds before trying again/i),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Send instructions" }),
   ).toBeDisabled();
+  expect(requests).toBe(2);
+});
+
+test("asynchronous reset acknowledgements keep responses generic across emails", async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route("**/auth/password-reset/request", async (route) => {
+    requests += 1;
+    expect(route.request().headers()["authorization"]).toBeUndefined();
+    expect(route.request().method()).toBe("POST");
+    await route.fulfill({
+      status: 202,
+      contentType: "application/json",
+      body: JSON.stringify({
+        success: true,
+        message: "If the account is eligible, instructions will be sent",
+        data: {},
+        timestamp: "2026-03-10T08:00:00Z",
+      }),
+    });
+  });
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email address").fill("person@example.test");
+  await page.getByRole("button", { name: "Send instructions" }).click();
+  const acknowledgement = page
+    .getByRole("status")
+    .filter({ hasText: "A 202 acknowledgement" });
+  const firstResponse = await acknowledgement.innerText();
+  await page.getByLabel("Email address").fill("unknown@example.test");
+  const secondRequest = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/auth/password-reset/request") &&
+      response.status() === 202,
+  );
+  await page
+    .getByRole("button", { name: "Request instructions again" })
+    .click();
+  await secondRequest;
+  expect(await acknowledgement.innerText()).toBe(firstResponse);
   expect(requests).toBe(2);
 });
 
@@ -198,7 +244,7 @@ test("a failed activation does not navigate to login", async ({ page }) => {
   ).toHaveCount(0);
 });
 
-test("removes development reset tokens from the URL without enabling production reset", async ({
+test("removes reset tokens from the URL before showing confirmation", async ({
   page,
 }) => {
   const resetToken = "b".repeat(40);

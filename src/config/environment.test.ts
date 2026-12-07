@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateApiBaseUrl } from "./environment";
+import { isPasswordResetEnabled, validateApiBaseUrl } from "./environment";
 
 describe("API base URL configuration", () => {
   it("allows an unset URL only in development", () => {
@@ -34,11 +34,28 @@ describe("API base URL configuration", () => {
     "javascript:alert(1)",
     "https://user:password@api.example.test/api/v1",
     "https://api.example.test/api/v1?token=secret",
+    "https://*.example.test/api/v1",
     "not a URL",
   ])("rejects unsafe or invalid production URL %s", (value) => {
     expect(validateApiBaseUrl(value, false)).toMatchObject({
       apiBaseUrl: "",
       error: expect.any(String),
     });
+  });
+
+  describe("password-reset release gate", () => {
+    it.each([
+      [undefined, false],
+      ["", false],
+      ["false", false],
+      ["TRUE", false],
+      ["1", false],
+      ["true", true],
+    ])(
+      "enables reset only for the explicit true value %s",
+      (value, enabled) => {
+        expect(isPasswordResetEnabled(value)).toBe(enabled);
+      },
+    );
   });
 });

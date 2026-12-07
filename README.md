@@ -15,7 +15,7 @@ npm ci
 Copy-Item .env.example .env
 ```
 
-Set `VITE_API_BASE_URL` in `.env` to the backend origin and API prefix for your environment, for example `http://localhost:8080/api/v1`. Production builds require a valid absolute HTTPS URL; development supports local HTTP. The value is public routing configuration, not a secret. Do not put credentials, JWT signing keys, SMTP/database passwords, or other secrets in `VITE_*` variables.
+Set `VITE_API_BASE_URL` in `.env` to the backend origin and API prefix for your environment, for example `http://localhost:8080/api/v1`. Production builds require an absolute HTTPS URL at the exact `/api/v1` path and an independently matching `EXPECTED_API_ORIGIN`. `VITE_PASSWORD_RESET_ENABLED` defaults to `false`; reset confirmation remains unavailable until the deployed backend release has passed its production-readiness checks and an authorized release owner explicitly sets it to `true`. These Vite variables are public build-time configuration, not secrets. Changing them requires a new frontend build. Never put credentials, JWT signing keys, SMTP/database passwords, or other secrets in `VITE_*` variables.
 
 Vite does not load `.env.example` directly. Alternatively, set the value in
 the ignored `.env.local` file; it takes precedence over `.env`. Include
@@ -47,10 +47,10 @@ authorization are configured. See the [live test plan](./docs/LIVE_INTEGRATION_T
 - React, TypeScript strict mode, Vite, Tailwind CSS v4 and shadcn/ui-compatible components using Radix UI primitives.
 - React Router route groups with protected/public routing, five-role dashboard dispatch, and role-guarded employee/department/company pages.
 - Role-aware navigation built from the backend's five exact roles: Super Admin, Company Admin, HR, Manager, and Employee. HR is distinct from Company Admin.
-- Axios client with centralized base URL, timeout, in-memory bearer-token injection, safe API errors, cancellation support through Axios request signals, and terminal 401 session clearing.
+- Axios client with centralized base URL, timeout, in-memory bearer-token injection, safe API errors, cancellation support through Axios request signals, and terminal authenticated 401 session clearing. Password-reset requests are explicitly public and never attach an existing JWT.
 - Route pages and role dashboards are lazy-loaded with accessible loading and chunk-recovery states. The shell includes a skip-to-main link and keyboard-operable mobile navigation.
 - TanStack Query client and centralized resource query keys.
-- Authentication services use the audited `/auth/login`, `/auth/me`, `/auth/logout`, `/auth/password-reset/request`, `/auth/password-reset/confirm`, and `/auth/activate` contracts. No refresh flow is implemented.
+- Authentication services use the audited `/auth/login`, `/auth/me`, `/auth/logout`, `/auth/password-reset/request`, `/auth/password-reset/confirm`, and `/auth/activate` contracts. Reset intake accepts the backend's generic asynchronous `202` acknowledgement; this does not prove email delivery. Requests are not automatically retried or polled. Reset confirmation uses the `{token,newPassword}` DTO, is guarded by the fail-closed `VITE_PASSWORD_RESET_ENABLED` release flag, clears local authentication and query state on success, and never logs the user in automatically. No refresh flow is implemented.
 - Five API-backed role dashboards. Employee data uses self endpoints; manager data uses endpoints whose results the backend scopes to authorized direct reports; HR and Company Admin views remain separate.
 - Supported employee directory, details, create/update/status operations, company-scoped department management, company profile view/update for Company Admin, and Super Admin company onboarding.
 - Selective administration workflows: HR/Manager account provisioning for Company Admin, employee login creation for Company Admin/HR, current-account and password management for all roles, and company status actions limited to the successful onboarding response.
@@ -67,7 +67,7 @@ authorization are configured. See the [live test plan](./docs/LIVE_INTEGRATION_T
 
 The backend remains authoritative for authorization and tenant scope. Manager employee, leave, and attendance data is limited by backend service scope; frontend guards only shape navigation and UX. HR does not inherit Company Admin-only company-profile editing. Leave days are inclusive calendar days; the backend does not model weekends, holidays, or half-days. Policy and balance limits are enforced by the backend. Attendance has no dedicated open-session read, schedule, policy, regularization/approval flow, or company aggregate endpoint.
 
-The backend uses Bearer access tokens and has no refresh-token endpoint or HttpOnly-cookie contract. Access tokens remain in memory; reloading the page ends the session and requires sign-in again. Activation and reset action tokens are removed from the URL after capture, but deployment must enforce HTTPS, no-referrer/no-store headers, query-string log redaction, and no third-party tracking on callback pages. Password-reset confirmation remains development-only until backend request-binding validation is independently verified with controller/API regression tests; client validation is not a security fix. There is no account directory/status endpoint, so account reactivation and invitation resend are not exposed. See [known limitations](./docs/KNOWN_LIMITATIONS.md), the [security hardening register](./docs/FRONTEND_SECURITY_HARDENING.md), and the [backend security handoff](./docs/BACKEND_SECURITY_HANDOFF.md).
+The backend uses Bearer access tokens and has no refresh-token endpoint or HttpOnly-cookie contract. Access tokens remain in memory; reloading the page ends the session and requires sign-in again. Activation and reset action tokens are captured in transient component memory and removed from the URL with history replacement; passwords and reset tokens are not placed in query caches or browser storage. Deployment must enforce HTTPS, no-referrer/no-store headers, query-string log redaction, and no third-party tracking on callback pages. Reset confirmation is production-capable but remains disabled by default until the compatible backend is deployed and verified; client validation is for usability and does not replace backend policy enforcement. There is no account directory/status endpoint, so account reactivation and invitation resend are not exposed. See [known limitations](./docs/KNOWN_LIMITATIONS.md), the [security hardening register](./docs/FRONTEND_SECURITY_HARDENING.md), and the [backend security handoff](./docs/BACKEND_SECURITY_HANDOFF.md).
 
 Live integration verification is currently **blocked**: no approved target,
 role credentials, isolated test tenants, or explicit test-data authorization
@@ -78,4 +78,6 @@ The backend audit and Phase 6 administration artifacts are in `docs/`. Read [fro
 
 ## Repository status
 
-This working directory was not initialized as a Git repository at the start of Phase 1. Initialize/connect it to the designated frontend GitHub repository through the approved repository workflow before committing or publishing.
+This frontend is maintained in the `rajneesh-sys/Workmark-UI-proj`
+repository. Production deployments are gated by frontend validation and
+browser tests; pull requests do not create Azure preview deployments.

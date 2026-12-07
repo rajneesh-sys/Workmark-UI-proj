@@ -13,7 +13,8 @@ import { AuthPageLayout } from "./AuthPageLayout";
 import { emailSchema, type EmailFormValues } from "./login-schema";
 
 const genericSuccess =
-  "If an eligible account matches that email, password-reset instructions will be sent.";
+  "If an eligible account matches that email, password-reset instructions may be sent. Email delivery may take some time.";
+const clientRetryDelayMs = 30_000;
 
 export function ForgotPasswordPage() {
   const mutation = useMutation({
@@ -22,6 +23,7 @@ export function ForgotPasswordPage() {
   });
   const submitting = useRef(false);
   const [retryAt, setRetryAt] = useState<number | null>(null);
+  const [retryAfterProvided, setRetryAfterProvided] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const remainingSeconds = retryAt
     ? Math.max(0, Math.ceil((retryAt - now) / 1000))
@@ -54,8 +56,9 @@ export function ForgotPasswordPage() {
       setRetryAt(null);
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
+        setRetryAfterProvided(error.retryAt !== null);
         setNow(Date.now());
-        setRetryAt(error.retryAt);
+        setRetryAt(error.retryAt ?? Date.now() + clientRetryDelayMs);
       }
     } finally {
       submitting.current = false;
@@ -66,7 +69,7 @@ export function ForgotPasswordPage() {
     <AuthPageLayout
       eyebrow="Account recovery"
       title="Forgot your password?"
-      description="Enter your work email and, if the account is eligible, we’ll send password-reset instructions."
+      description="Enter your work email. If an eligible account matches, instructions may be sent; email delivery can take some time."
     >
       <form
         className="auth-form"
@@ -96,9 +99,9 @@ export function ForgotPasswordPage() {
           <div className="auth-form__message" role="status">
             <p>{genericSuccess}</p>
             <p>
-              Check your inbox and spam folder. If you already requested a
-              reset, use the existing unexpired instructions; repeated requests
-              may be limited.
+              Check your inbox and spam folder. A 202 acknowledgement does not
+              confirm email delivery. If you already requested a reset, use
+              existing unexpired instructions; repeated requests may be limited.
             </p>
           </div>
         ) : null}
@@ -107,12 +110,14 @@ export function ForgotPasswordPage() {
             className="auth-form__message auth-form__message--error"
             role="alert"
           >
-            {getAuthErrorMessage(mutation.error)}
+            {getRecoveryErrorMessage(mutation.error)}
           </p>
         ) : null}
         {remainingSeconds > 0 ? (
           <p className="auth-form__message" role="status">
-            Try again in {remainingSeconds} seconds.
+            {retryAfterProvided
+              ? `Wait ${remainingSeconds} seconds before trying again.`
+              : `Client-side retry delay: ${remainingSeconds} seconds. Server limits may continue afterward.`}
           </p>
         ) : null}
         <Button
@@ -142,4 +147,20 @@ export function ForgotPasswordPage() {
       </form>
     </AuthPageLayout>
   );
+}
+
+function getRecoveryErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.status === 413) {
+    return "This request is too large to process. Check the email address and try again.";
+  }
+  if (error instanceof ApiError && error.status === 429) {
+    return "Password-reset requests are temporarily rate-limited. Please wait and try again.";
+  }
+  if (error instanceof ApiError && error.status === 503) {
+    return "Password-reset requests are temporarily unavailable. Please try again later.";
+  }
+  if (error instanceof ApiError && error.status === 500) {
+    return "We couldn’t process the request right now. Please try again later.";
+  }
+  return getAuthErrorMessage(error);
 }
