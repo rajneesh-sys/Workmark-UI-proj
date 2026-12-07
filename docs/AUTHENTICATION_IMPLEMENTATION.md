@@ -2,7 +2,7 @@
 
 ## Current state
 
-Phase 2 implements login, logout, forgot-password request, account activation, and role-aware landing using the audited backend contract. Password-reset confirmation is wired for development only; production and preview builds show an unavailable message until backend request-validation behavior is independently verified.
+Phase 2 implements login, logout, forgot-password request, account activation, and role-aware landing using the audited backend contract. Password-reset confirmation follows the reviewed backend contract, but production enablement is guarded by `VITE_PASSWORD_RESET_ENABLED`, which defaults to `false` until the deployed backend and operational controls are verified. Pull requests do not deploy Azure previews.
 
 There is no backend refresh-token endpoint and the backend does not issue HttpOnly cookies. The frontend does not invent either mechanism. No JWT signing key or credential is stored in browser code or Vite environment variables.
 
@@ -14,7 +14,7 @@ On HTTP 401 from a protected request carrying the active Bearer token, the Axios
 
 Login calls `POST /auth/login`, validates the response envelope and DTO, stores the access token in memory, and uses the returned `user.role` for the landing route. The backend has no granular permission endpoint; route/navigation checks use the audited role matrix only. Logout calls `POST /auth/logout` and always clears the local session/cache afterward. Backend logout invalidates all active tokens for the account, not just this device.
 
-Forgot password calls `POST /auth/password-reset/request` and always displays the generic success copy for a successful HTTP response. The public frontend route `/activate` works for both signed-in and signed-out visitors. It accepts a `?token=` callback or an emailed raw token entered into a masked field, asks for a password and confirmation, and sends only `{ token, password }` to `POST /api/v1/auth/activate`. It displays success only after the backend success envelope is validated; an existing session is left unchanged. Activation/reset pages copy a callback token into transient component state, then remove the parameter using replace navigation before paint. Tokens are not stored in browser storage, and reloading loses transient state. This avoids leaving the action token in the current address or subsequent same-page navigation, but the initial request may still be recorded by hosting infrastructure. The audited backend SMTP source sends a raw token and API instructions rather than a frontend link; coordinate deployed email content and frontend origin with backend owners. Configure an HTTP `Referrer-Policy: no-referrer` header and redact token query values in deployment logs.
+Forgot password calls `POST /auth/password-reset/request`; an HTTP `202` receives generic acknowledgement copy and does not prove email delivery. The form does not poll or automatically retry. The public `/forgot-password` and `/reset-password` routes work for signed-in and signed-out visitors. Reset confirmation sends only `{ token, newPassword }`, never sends a JWT, and on success clears local auth/query state before redirecting to login without automatically authenticating the user. Activation accepts a `?token=` callback or an emailed raw token entered into a masked field, asks for a password and confirmation, and sends only `{ token, password }` to `POST /api/v1/auth/activate`. Activation/reset pages copy callback tokens into transient component state, then remove the parameter using history replacement before paint. Tokens and passwords are not stored in browser storage or React Query mutation state; reloading loses transient token state and permits manual token entry. The initial request may still be recorded by hosting infrastructure, so configure an HTTP `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, and callback query-string redaction.
 
 ## Five roles and UX-only guards
 
@@ -44,18 +44,17 @@ provisioning permissions.
 
 ## Password-reset verification gate
 
-The Phase 0 audit reported that `AuthController.resetPassword` did not activate DTO validation. In the backend source inspected for Phase 2, the controller now has `@Valid`, and `PasswordResetConfirmation` declares blank/length constraints. However, the backend test search found service-level reset tests but no controller/API regression test proving invalid or missing request fields produce HTTP 400 at the binding boundary. Therefore independent verification remains outstanding, and this UI submits reset confirmation only in development. Client-side checks are usability aids, not a security fix.
-
-Backend acceptance criteria before enabling reset confirmation outside development:
-
-1. Keep `@Valid` on `AuthController.resetPassword`.
-2. Add controller/API-level tests for missing, blank, malformed, too-short,
-   too-long, and policy-violating fields; assert HTTP 400 before service
-   execution and verify no password state changes.
-3. Verify boundary-valid input and expired/invalid token behavior through the
-   backend contract.
-4. Update this limitation only after backend owners confirm the tests pass in
-   the target release.
+The frontend contract was reviewed against backend commit
+`6d43d867ef4934178e684fee5f9f80c40448cc2d`. It includes asynchronous generic
+request `202`, confirmation `200`, the `{token,newPassword}` DTO, 4 KiB
+request limits, and HTTP-boundary test coverage for throttling, malformed
+requests, expiry, replay, and revocation. This is not evidence that the backend
+revision is deployed or operationally approved. Keep
+`VITE_PASSWORD_RESET_ENABLED` unset or `false` until the compatible deployed
+backend, worker/migration rollout, async queue, SMTP, CORS, hosting security
+headers, and authorized staging verification are complete. Changing the flag
+requires a new frontend build. Client-side validation is a usability aid, not
+a security fix.
 
 See the [backend security handoff](./BACKEND_SECURITY_HANDOFF.md) and the
 full [authentication flow audit](./AUTHENTICATION_FLOW.md).

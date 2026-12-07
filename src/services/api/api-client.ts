@@ -109,7 +109,15 @@ function parseRetryAfter(value: unknown): number | null {
     const retryAt = Date.now() + Number(text) * 1000;
     return Number.isSafeInteger(retryAt) ? retryAt : null;
   }
-  if (!/GMT$/i.test(text)) return null;
+  const shortWeekday = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)";
+  const longWeekday =
+    "(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
+  const month = "[A-Z][a-z]{2}";
+  const time = "\\d{2}:\\d{2}:\\d{2}";
+  const isHttpDate = new RegExp(
+    `^(?:${shortWeekday}, \\d{2} ${month} \\d{4} ${time} GMT|${longWeekday}, \\d{2}-${month}-\\d{2} ${time} GMT|${shortWeekday} ${month} (?: [1-9]|[12]\\d|3[01]) ${time} \\d{4})$`,
+  ).test(text);
+  if (!isHttpDate) return null;
   const retryAt = Date.parse(text);
   return Number.isFinite(retryAt) ? retryAt : null;
 }
@@ -129,6 +137,9 @@ function getSafeMessage(status: number | null): string {
   }
   if (status === 404) {
     return "The requested record could not be found.";
+  }
+  if (status === 413) {
+    return "The request is too large to process. Please shorten the information and try again.";
   }
   if (status === 409) {
     return "This action conflicts with the current data. Refresh and try again.";

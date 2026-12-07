@@ -26,8 +26,9 @@ const user = {
   role: UserRole.CompanyAdmin,
 };
 
-function envelope(data: unknown) {
+function envelope(data: unknown, status = 200) {
   return {
+    status,
     data: {
       success: true,
       message: "OK",
@@ -92,11 +93,30 @@ describe("authentication API service", () => {
     ).rejects.toBeInstanceOf(ApiError);
   });
 
+  it("rejects password-reset bodies larger than the backend boundary limit", async () => {
+    await expect(
+      requestPasswordReset(`${"x".repeat(5000)}@example.test`),
+    ).rejects.toMatchObject({
+      message: "The password-reset request is too large to process.",
+    });
+    expect(apiClient.post).not.toHaveBeenCalled();
+  });
+
+  it("rejects reset acknowledgements that do not use HTTP 202", async () => {
+    vi.mocked(apiClient.post).mockResolvedValueOnce(envelope({}) as never);
+    await expect(
+      requestPasswordReset("admin@example.test"),
+    ).rejects.toMatchObject({
+      status: 200,
+      message: "The server returned an unexpected response. Please try again.",
+    });
+  });
+
   it("uses only the audited current-user, logout, recovery, activation and reset paths", async () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce(envelope(user) as never);
     vi.mocked(apiClient.post)
       .mockResolvedValueOnce(envelope(null) as never)
-      .mockResolvedValueOnce(envelope({}) as never)
+      .mockResolvedValueOnce(envelope({}, 202) as never)
       .mockResolvedValueOnce(envelope(null) as never)
       .mockResolvedValueOnce(envelope(null) as never);
 
@@ -111,8 +131,13 @@ describe("authentication API service", () => {
       ["/auth/logout"],
       [
         "/auth/password-reset/request",
-        { email: "admin@example.test" },
-        { headers: { Authorization: false } },
+        '{"email":"admin@example.test"}',
+        {
+          headers: {
+            Authorization: false,
+            "Content-Type": "application/json",
+          },
+        },
       ],
       [
         "/auth/activate",
@@ -121,8 +146,16 @@ describe("authentication API service", () => {
       ],
       [
         "/auth/password-reset/confirm",
-        { token: "b".repeat(40), newPassword: "OtherPassword2026" },
-        { headers: { Authorization: false } },
+        JSON.stringify({
+          token: "b".repeat(40),
+          newPassword: "OtherPassword2026",
+        }),
+        {
+          headers: {
+            Authorization: false,
+            "Content-Type": "application/json",
+          },
+        },
       ],
     ]);
   });

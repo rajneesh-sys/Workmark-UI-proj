@@ -1,11 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
+import { environment } from "../../config/environment";
+import { useToast } from "../../components/ui/Toast";
 import {
   activateAccount,
   confirmPasswordReset,
@@ -235,31 +237,77 @@ export function ActivateAccountPage() {
 }
 
 export function ResetPasswordPage() {
-  const token = useActionTokenFromUrl();
+  const urlToken = useActionTokenFromUrl();
+  const [manualToken, setManualToken] = useState("");
+  const [enteredToken, setEnteredToken] = useState("");
+  const [tokenError, setTokenError] = useState(false);
+  const token = isValidAccountToken(urlToken) ? urlToken : manualToken;
   const navigate = useNavigate();
+  const { clearSession } = useAuth();
+  const { toast } = useToast();
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const mutation = useMutation({
-    mutationFn: (newPassword: string) =>
-      confirmPasswordReset(token ?? "", newPassword),
-  });
+  const submitting = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [resetError, setResetError] = useState<unknown>(null);
+  const [resetSucceeded, setResetSucceeded] = useState(false);
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const [retryAfterProvided, setRetryAfterProvided] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const remainingSeconds = retryAt
+    ? Math.max(0, Math.ceil((retryAt - now) / 1000))
+    : 0;
+  useEffect(() => {
+    if (!retryAt) return;
+    const timer = window.setInterval(() => {
+      const currentTime = Date.now();
+      setNow(currentTime);
+      if (currentTime >= retryAt) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm<ResetPasswordFormValues>({
     resolver: zodResolver(resetPasswordSchema),
-    defaultValues: { newPassword: "" },
+    defaultValues: { newPassword: "", confirmPassword: "" },
   });
 
-  const onSubmit = handleSubmit(async ({ newPassword }) => {
-    if (!isValidAccountToken(token) || !import.meta.env.DEV) return;
-    mutation.reset();
-    try {
-      await mutation.mutateAsync(newPassword);
-    } catch {
-      // The mutation error is rendered below with a safe, normalized message.
+  const onSubmit = async ({ newPassword }: ResetPasswordFormValues) => {
+    if (
+      !environment.passwordResetEnabled ||
+      !isValidAccountToken(token) ||
+      submitting.current ||
+      (retryAt !== null && Date.now() < retryAt)
+    ) {
+      return;
     }
-  });
+    submitting.current = true;
+    setIsSubmitting(true);
+    setResetError(null);
+    try {
+      await confirmPasswordReset(token, newPassword);
+      setResetSucceeded(true);
+      clearSession();
+      toast({
+        title: "Password reset complete",
+        description: "Sign in with your new password.",
+      });
+      navigate("/login", { replace: true });
+    } catch (error) {
+      setResetError(error);
+      if (error instanceof ApiError && error.status === 429) {
+        const retryAt = error.retryAt ?? Date.now() + 30_000;
+        setRetryAfterProvided(error.retryAt !== null);
+        setNow(Date.now());
+        setRetryAt(retryAt);
+      }
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <AuthPageLayout
@@ -267,44 +315,77 @@ export function ResetPasswordPage() {
       title="Choose a new password"
       description="Set a new password for your WorkMark account."
     >
-      {!import.meta.env.DEV ? (
+      {!environment.passwordResetEnabled ? (
         <div className="auth-form">
           <p className="auth-form__message" role="status">
-            Password reset confirmation is unavailable here until backend
-            request-validation behavior has been independently verified.
+            Password reset confirmation is temporarily unavailable until the
+            deployed backend has been verified.
           </p>
-          <Link to="/login" className="auth-form__back-link">
-            Back to sign in
+          <Link to="/forgot-password" className="auth-form__back-link">
+            Request reset instructions
           </Link>
         </div>
       ) : !isValidAccountToken(token) ? (
-        <div className="auth-form">
+        <form
+          className="auth-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!isValidAccountToken(enteredToken)) {
+              setTokenError(true);
+              return;
+            }
+            setManualToken(enteredToken);
+            setEnteredToken("");
+            setTokenError(false);
+          }}
+        >
           <p
             className="auth-form__message auth-form__message--error"
             role="alert"
           >
-            This reset link is missing or invalid. Request a new password-reset
-            email.
+            This reset link is missing or invalid. Enter the one-time token from
+            your email, or request new reset instructions.
           </p>
+          <div className="form-field">
+            <label className="form-field__label" htmlFor="reset-token">
+              Reset token
+            </label>
+            <Input
+              id="reset-token"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={64}
+              value={enteredToken}
+              onChange={(event) => setEnteredToken(event.target.value)}
+              aria-invalid={tokenError}
+              aria-describedby={tokenError ? "reset-token-error" : undefined}
+            />
+            {tokenError ? (
+              <span className="form-field__error" id="reset-token-error">
+                Enter a token containing 40 to 64 characters.
+              </span>
+            ) : null}
+          </div>
+          <Button type="submit" className="auth-form__submit">
+            Continue
+          </Button>
           <Link to="/forgot-password" className="auth-form__back-link">
-            Request another link
+            Request new reset instructions
           </Link>
-        </div>
-      ) : mutation.isSuccess ? (
+        </form>
+      ) : resetSucceeded ? (
         <div className="auth-form">
           <p className="auth-form__message" role="status">
-            Your password was updated. Sign in with your new password.
+            Your password was updated. Redirecting to sign in.
           </p>
-          <Button
-            type="button"
-            className="auth-form__submit"
-            onClick={() => navigate("/login", { replace: true })}
-          >
-            Continue to sign in
-          </Button>
         </div>
       ) : (
-        <form className="auth-form" onSubmit={onSubmit} noValidate>
+        <form
+          className="auth-form"
+          onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+          noValidate
+        >
           <div className="form-field">
             <label className="form-field__label" htmlFor="reset-password">
               New password
@@ -333,25 +414,61 @@ export function ResetPasswordPage() {
               </span>
             ) : (
               <span className="form-field__hint" id="reset-password-hint">
-                At least 12 characters; no more than 72 UTF-8 bytes.
+                At least 12 characters; no more than 72 UTF-16 code units or 72
+                UTF-8 bytes.
               </span>
             )}
           </div>
-          {mutation.error ? (
+          <div className="form-field">
+            <label
+              className="form-field__label"
+              htmlFor="reset-confirm-password"
+            >
+              Confirm password
+            </label>
+            <Input
+              id="reset-confirm-password"
+              type={passwordVisible ? "text" : "password"}
+              autoComplete="new-password"
+              aria-invalid={Boolean(errors.confirmPassword)}
+              aria-describedby={
+                errors.confirmPassword
+                  ? "reset-confirm-password-error"
+                  : undefined
+              }
+              {...register("confirmPassword")}
+            />
+            {errors.confirmPassword ? (
+              <span
+                className="form-field__error"
+                id="reset-confirm-password-error"
+              >
+                {errors.confirmPassword.message}
+              </span>
+            ) : null}
+          </div>
+          {resetError ? (
             <p
               className="auth-form__message auth-form__message--error"
               role="alert"
             >
-              {getResetErrorMessage(mutation.error)}
+              {getResetErrorMessage(resetError)}
+            </p>
+          ) : null}
+          {remainingSeconds > 0 ? (
+            <p className="auth-form__message" role="status">
+              {retryAfterProvided
+                ? `Wait ${remainingSeconds} seconds before trying again.`
+                : `Client-side retry delay: ${remainingSeconds} seconds. Server limits may continue afterward.`}
             </p>
           ) : null}
           <Button
             type="submit"
             size="lg"
             className="auth-form__submit"
-            disabled={mutation.isPending}
+            disabled={isSubmitting || remainingSeconds > 0}
           >
-            {mutation.isPending ? (
+            {isSubmitting ? (
               <>
                 <LoaderCircle
                   className="auth-form__spinner"
@@ -364,6 +481,9 @@ export function ResetPasswordPage() {
               "Update password"
             )}
           </Button>
+          <Link to="/forgot-password" className="auth-form__back-link">
+            Request new reset instructions
+          </Link>
         </form>
       )}
     </AuthPageLayout>
@@ -371,7 +491,12 @@ export function ResetPasswordPage() {
 }
 
 function isValidAccountToken(token: string | null): token is string {
-  return token !== null && token.length >= 40 && token.length <= 64;
+  return (
+    token !== null &&
+    token.trim().length > 0 &&
+    token.length >= 40 &&
+    token.length <= 64
+  );
 }
 
 function useActionTokenFromUrl() {
@@ -404,7 +529,19 @@ function getActivationErrorMessage(error: unknown): string {
 
 function getResetErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 400) {
-    return "We couldn’t update your password. Check password requirements and make sure the reset link is valid and unexpired.";
+    return "This reset link is invalid, expired, already used, or revoked. Request new reset instructions.";
+  }
+  if (error instanceof ApiError && error.status === 413) {
+    return "This password-reset request is too large to process. Choose a shorter password and try again.";
+  }
+  if (error instanceof ApiError && error.status === 429) {
+    return "Too many password-reset attempts. Wait before trying again.";
+  }
+  if (error instanceof ApiError && error.status === 503) {
+    return "Password reset is temporarily unavailable. Please try again later.";
+  }
+  if (error instanceof ApiError && error.status === 401) {
+    return "We couldn’t verify this reset link. Request new reset instructions.";
   }
   return getAuthErrorMessage(error);
 }

@@ -11,12 +11,19 @@ import {
   requestPasswordReset,
 } from "../../services/api/auth-api";
 import { ApiError } from "../../services/api/ApiError";
-import { getAccessToken } from "../../services/api/access-token";
+import {
+  getAccessToken,
+  setAccessToken,
+} from "../../services/api/access-token";
+import { environment } from "../../config/environment";
+import { queryClient } from "../../services/query/query-client";
+import { ToastProvider } from "../../components/ui/Toast";
 import { AuthProvider } from "./AuthProvider";
 import { ActivateAccountPage, ResetPasswordPage } from "./AccountTokenPages";
 import { ForgotPasswordPage } from "./ForgotPasswordPage";
 import { SignInPage } from "./SignInPage";
 import { UserRole } from "../../types/auth";
+import { accountPasswordSchema, emailSchema } from "./login-schema";
 
 vi.mock("../../services/api/auth-api", () => ({
   activateAccount: vi.fn(),
@@ -27,7 +34,28 @@ vi.mock("../../services/api/auth-api", () => ({
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  Object.defineProperty(
+    environment,
+    "passwordResetEnabled",
+    defaultPasswordResetEnabledDescriptor,
+  );
+  queryClient.clear();
+  setAccessToken(null);
+  window.localStorage.clear();
+  window.sessionStorage.clear();
 });
+
+const defaultPasswordResetEnabledDescriptor = Object.getOwnPropertyDescriptor(
+  environment,
+  "passwordResetEnabled",
+)!;
+
+function setPasswordResetEnabled(enabled: boolean) {
+  Object.defineProperty(environment, "passwordResetEnabled", {
+    configurable: true,
+    value: enabled,
+  });
+}
 
 const session = {
   accessToken: "in-memory-session-token",
@@ -53,12 +81,14 @@ function renderAuthPage(
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path="*" element={element} />
-            {additionalRoutes}
-          </Routes>
-        </MemoryRouter>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="*" element={element} />
+              {additionalRoutes}
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
       </AuthProvider>
     </QueryClientProvider>,
   );
@@ -113,6 +143,23 @@ describe("authentication pages", () => {
     await user.type(screen.getByLabelText("Email address"), session.user.email);
     await user.click(screen.getByRole("button", { name: "Show password" }));
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
+  });
+
+  it("enforces email and password length boundaries without normalizing passwords", () => {
+    const maxLengthEmail = `a@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(63)}.${"e".repeat(60)}`;
+    expect(maxLengthEmail.length).toBe(254);
+    expect(emailSchema.safeParse({ email: maxLengthEmail }).success).toBe(true);
+    expect(
+      emailSchema.safeParse({
+        email: `a@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(63)}.${"e".repeat(61)}`,
+      }).success,
+    ).toBe(false);
+    expect(accountPasswordSchema.safeParse("a".repeat(12)).success).toBe(true);
+    expect(accountPasswordSchema.safeParse("a".repeat(72)).success).toBe(true);
+    expect(accountPasswordSchema.safeParse("a".repeat(73)).success).toBe(false);
+    expect(accountPasswordSchema.safeParse("é".repeat(36)).success).toBe(true);
+    expect(accountPasswordSchema.safeParse("é".repeat(37)).success).toBe(false);
+    expect(accountPasswordSchema.safeParse(" ".repeat(12)).success).toBe(false);
   });
 
   it("stores a validated login in memory and lands a manager on the workspace", async () => {
@@ -199,8 +246,11 @@ describe("authentication pages", () => {
 
     expect(
       await screen.findByText(
-        "If an eligible account matches that email, password-reset instructions will be sent.",
+        "If an eligible account matches that email, password-reset instructions may be sent. Email delivery may take some time.",
       ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/202 acknowledgement does not confirm email delivery/i),
     ).toBeVisible();
     expect(vi.mocked(requestPasswordReset).mock.calls[0]?.[0]).toBe(
       session.user.email,
@@ -223,6 +273,30 @@ describe("authentication pages", () => {
       ),
     ).toBeVisible();
   });
+
+  it.each([
+    [413, /request is too large to process/i],
+    [503, /requests are temporarily unavailable/i],
+    [500, /couldn’t process the request/i],
+  ])(
+    "shows generic forgot-password feedback for HTTP %s",
+    async (status, message) => {
+      const user = userEvent.setup();
+      vi.mocked(requestPasswordReset).mockRejectedValueOnce(apiError(status));
+      renderAuthPage(<ForgotPasswordPage />);
+
+      await user.type(
+        screen.getByLabelText("Email address"),
+        session.user.email,
+      );
+      await user.click(
+        screen.getByRole("button", { name: "Send instructions" }),
+      );
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+      expect(screen.queryByText(/sensitive server message/i)).toBeNull();
+    },
+  );
 
   it("allows another recovery request after a generic success", async () => {
     const user = userEvent.setup();
@@ -276,13 +350,15 @@ describe("authentication pages", () => {
     renderAuthPage(<ForgotPasswordPage />);
     await user.type(screen.getByLabelText("Email address"), session.user.email);
     await user.click(screen.getByRole("button", { name: "Send instructions" }));
-    expect(await screen.findByText(/try again in \d+ seconds/i)).toBeVisible();
+    expect(
+      await screen.findByText(/wait \d+ seconds before trying again/i),
+    ).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Send instructions" }),
     ).toBeDisabled();
   });
 
-  it("allows retry without inventing a countdown for a 429 without Retry-After", async () => {
+  it("uses a conservative manual retry delay when 429 has no Retry-After", async () => {
     const user = userEvent.setup();
     vi.mocked(requestPasswordReset).mockRejectedValueOnce(
       new ApiError({
@@ -296,12 +372,14 @@ describe("authentication pages", () => {
     await user.type(screen.getByLabelText("Email address"), session.user.email);
     await user.click(screen.getByRole("button", { name: "Send instructions" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Too many attempts",
+      "temporarily rate-limited",
     );
-    expect(screen.queryByText(/try again in \d+ seconds/i)).toBeNull();
+    expect(
+      await screen.findByText(/client-side retry delay: \d+ seconds/i),
+    ).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Send instructions" }),
-    ).toBeEnabled();
+    ).toBeDisabled();
   });
 
   it("submits account activation with the URL token and chosen password", async () => {
@@ -497,50 +575,130 @@ describe("authentication pages", () => {
     },
   );
 
-  it("keeps password-reset confirmation unavailable outside development", () => {
-    vi.stubEnv("DEV", false);
+  it("keeps password-reset confirmation unavailable when the release gate is disabled", () => {
+    setPasswordResetEnabled(false);
+    vi.stubEnv("PROD", true);
+    window.localStorage.setItem("VITE_PASSWORD_RESET_ENABLED", "true");
+    window.sessionStorage.setItem("VITE_PASSWORD_RESET_ENABLED", "true");
     renderAuthPage(
       <ResetPasswordPage />,
       `/reset-password?token=${"b".repeat(40)}`,
     );
 
     expect(
-      screen.getByText(/unavailable here until backend request-validation/i),
+      screen.getByText(/temporarily unavailable until the deployed backend/i),
     ).toBeVisible();
     expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
     expect(confirmPasswordReset).not.toHaveBeenCalled();
-    vi.unstubAllEnvs();
   });
 
-  it("submits password reset only in development using the verified DTO", async () => {
-    vi.stubEnv("DEV", true);
+  it("confirms a reset in production when explicitly enabled and clears auth state", async () => {
+    setPasswordResetEnabled(true);
+    vi.stubEnv("PROD", true);
     const user = userEvent.setup();
     const token = "c".repeat(40);
     vi.mocked(confirmPasswordReset).mockResolvedValueOnce();
-    renderAuthPage(<ResetPasswordPage />, `/reset-password?token=${token}`);
+    setAccessToken(session.accessToken);
+    queryClient.setQueryData(["sensitive"], { secret: "cached" });
+    renderAuthPage(
+      <ResetPasswordPage />,
+      `/reset-password?token=${token}`,
+      <Route path="/login" element={<p>Login page</p>} />,
+    );
 
     await user.type(
       screen.getByLabelText("New password"),
       "DifferentPassword2026",
     );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "DifferentPassword2026",
+    );
     await user.click(screen.getByRole("button", { name: "Update password" }));
 
-    expect(
-      await screen.findByText(
-        "Your password was updated. Sign in with your new password.",
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText("Login page")).toBeVisible();
+    expect(await screen.findByText("Password reset complete")).toBeVisible();
     expect(confirmPasswordReset).toHaveBeenCalledWith(
       token,
       "DifferentPassword2026",
     );
-    vi.unstubAllEnvs();
+    expect(getAccessToken()).toBeNull();
+    expect(queryClient.getQueryData(["sensitive"])).toBeUndefined();
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
   });
 
-  it("handles invalid or expired reset tokens with a generic recovery message", async () => {
-    vi.stubEnv("DEV", true);
+  it("offers manual token recovery after a missing or malformed URL token", async () => {
+    setPasswordResetEnabled(true);
     const user = userEvent.setup();
-    vi.mocked(confirmPasswordReset).mockRejectedValueOnce(apiError(400));
+    const token = "m".repeat(44);
+    vi.mocked(confirmPasswordReset).mockResolvedValueOnce();
+    renderAuthPage(<ResetPasswordPage />, "/reset-password?token=short");
+
+    await user.type(screen.getByLabelText("Reset token"), token);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.type(
+      screen.getByLabelText("New password"),
+      "DifferentPassword2026",
+    );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "DifferentPassword2026",
+    );
+    await user.click(screen.getByRole("button", { name: "Update password" }));
+
+    expect(confirmPasswordReset).toHaveBeenCalledWith(
+      token,
+      "DifferentPassword2026",
+    );
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("shows manual recovery when the reset URL has no token", () => {
+    setPasswordResetEnabled(true);
+    renderAuthPage(<ResetPasswordPage />, "/reset-password");
+    expect(screen.getByLabelText("Reset token")).toBeVisible();
+    expect(confirmPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it("rejects mismatched and over-limit UTF-8 passwords without changing their value", async () => {
+    setPasswordResetEnabled(true);
+    const user = userEvent.setup();
+    renderAuthPage(
+      <ResetPasswordPage />,
+      `/reset-password?token=${"d".repeat(40)}`,
+    );
+
+    await user.type(
+      screen.getByLabelText("New password"),
+      "DifferentPassword2026",
+    );
+    await user.type(screen.getByLabelText("Confirm password"), "not-the-same");
+    await user.click(screen.getByRole("button", { name: "Update password" }));
+    expect(await screen.findByText("Passwords do not match.")).toBeVisible();
+
+    await user.clear(screen.getByLabelText("New password"));
+    await user.clear(screen.getByLabelText("Confirm password"));
+    const tooManyBytes = "é".repeat(37);
+    await user.type(screen.getByLabelText("New password"), tooManyBytes);
+    await user.type(screen.getByLabelText("Confirm password"), tooManyBytes);
+    await user.click(screen.getByRole("button", { name: "Update password" }));
+    expect(
+      await screen.findByText("Use no more than 72 UTF-8 bytes."),
+    ).toBeVisible();
+    expect(confirmPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [400, /invalid, expired, already used, or revoked/i],
+    [413, /request is too large to process/i],
+    [503, /temporarily unavailable/i],
+    [500, /could not be completed/i],
+  ])("shows safe reset feedback for HTTP %s", async (status, message) => {
+    setPasswordResetEnabled(true);
+    const user = userEvent.setup();
+    vi.mocked(confirmPasswordReset).mockRejectedValueOnce(apiError(status));
     renderAuthPage(
       <ResetPasswordPage />,
       `/reset-password?token=${"e".repeat(40)}`,
@@ -550,13 +708,164 @@ describe("authentication pages", () => {
       screen.getByLabelText("New password"),
       "DifferentPassword2026",
     );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "DifferentPassword2026",
+    );
+    await user.click(screen.getByRole("button", { name: "Update password" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.queryByText(/sensitive server message/i)).toBeNull();
+  });
+
+  it("uses Retry-After for confirmation throttling and applies a fallback delay without it", async () => {
+    setPasswordResetEnabled(true);
+    const user = userEvent.setup();
+    vi.mocked(confirmPasswordReset).mockRejectedValueOnce(
+      new ApiError({
+        status: 429,
+        message: "Too many attempts",
+        fieldErrors: {},
+        kind: "http",
+        retryAt: Date.now() + 60_000,
+      }),
+    );
+    renderAuthPage(
+      <ResetPasswordPage />,
+      `/reset-password?token=${"f".repeat(40)}`,
+    );
+
+    await user.type(
+      screen.getByLabelText("New password"),
+      "DifferentPassword2026",
+    );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "DifferentPassword2026",
+    );
+    await user.click(screen.getByRole("button", { name: "Update password" }));
+    expect(
+      await screen.findByText(/wait \d+ seconds before trying again/i),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Update password" }),
+    ).toBeDisabled();
+  });
+
+  it("uses a conservative client delay for confirmation 429 without Retry-After", async () => {
+    setPasswordResetEnabled(true);
+    const user = userEvent.setup();
+    vi.mocked(confirmPasswordReset).mockRejectedValueOnce(
+      new ApiError({
+        status: 429,
+        message: "Too many attempts",
+        fieldErrors: {},
+        kind: "http",
+      }),
+    );
+    renderAuthPage(
+      <ResetPasswordPage />,
+      `/reset-password?token=${"i".repeat(40)}`,
+    );
+
+    await user.type(
+      screen.getByLabelText("New password"),
+      "DifferentPassword2026",
+    );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "DifferentPassword2026",
+    );
+    await user.click(screen.getByRole("button", { name: "Update password" }));
+    expect(
+      await screen.findByText(/client-side retry delay: \d+ seconds/i),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/server limits may continue afterward/i),
+    ).toBeVisible();
+  });
+
+  it("does not automatically retry a network-failed reset and permits manual retry", async () => {
+    setPasswordResetEnabled(true);
+    const user = userEvent.setup();
+    vi.mocked(confirmPasswordReset)
+      .mockRejectedValueOnce(apiError(null, "network"))
+      .mockResolvedValueOnce();
+    renderAuthPage(
+      <ResetPasswordPage />,
+      `/reset-password?token=${"j".repeat(40)}`,
+      <Route path="/login" element={<p>Login page</p>} />,
+    );
+    await user.type(
+      screen.getByLabelText("New password"),
+      "DifferentPassword2026",
+    );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "DifferentPassword2026",
+    );
+    await user.click(screen.getByRole("button", { name: "Update password" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "couldn’t connect to WorkMark",
+    );
+    expect(confirmPasswordReset).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "Update password" }));
+    expect(await screen.findByText("Login page")).toBeVisible();
+    expect(confirmPasswordReset).toHaveBeenCalledTimes(2);
+  });
+
+  it("prevents concurrent reset submissions", async () => {
+    setPasswordResetEnabled(true);
+    const user = userEvent.setup();
+    let finish!: () => void;
+    vi.mocked(confirmPasswordReset).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderAuthPage(
+      <ResetPasswordPage />,
+      `/reset-password?token=${"g".repeat(40)}`,
+    );
+    await user.type(
+      screen.getByLabelText("New password"),
+      "DifferentPassword2026",
+    );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "DifferentPassword2026",
+    );
+    await user.dblClick(
+      screen.getByRole("button", { name: "Update password" }),
+    );
+    expect(confirmPasswordReset).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Updating…" })).toBeDisabled();
+    expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
+    finish();
+  });
+
+  it("handles invalid or expired reset tokens with a generic recovery message", async () => {
+    setPasswordResetEnabled(true);
+    const user = userEvent.setup();
+    vi.mocked(confirmPasswordReset).mockRejectedValueOnce(apiError(400));
+    renderAuthPage(
+      <ResetPasswordPage />,
+      `/reset-password?token=${"h".repeat(40)}`,
+    );
+
+    await user.type(
+      screen.getByLabelText("New password"),
+      "DifferentPassword2026",
+    );
+    await user.type(
+      screen.getByLabelText("Confirm password"),
+      "DifferentPassword2026",
+    );
     await user.click(screen.getByRole("button", { name: "Update password" }));
 
-    expect(
-      await screen.findByText(
-        /password requirements and make sure the reset link/i,
-      ),
-    ).toBeVisible();
-    vi.unstubAllEnvs();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /request new reset instructions/i,
+    );
   });
 });

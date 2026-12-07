@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiClient } from "./api-client";
 import { ApiError } from "./ApiError";
+import { PASSWORD_RESET_REQUEST_MAX_BYTES } from "../../config/environment";
 import type { AuthResponse, AuthUserView, LoginRequest } from "../../types/api";
 
 const userRoleSchema = z.enum([
@@ -66,11 +67,17 @@ export async function logout(): Promise<void> {
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
-  const response = await apiClient.post<unknown>(
-    "/auth/password-reset/request",
-    { email },
-    publicRequest,
-  );
+  const response = await postPasswordReset("/auth/password-reset/request", {
+    email,
+  });
+  if (response.status !== 202) {
+    throw new ApiError({
+      status: response.status,
+      message: "The server returned an unexpected response. Please try again.",
+      fieldErrors: {},
+      kind: "unknown",
+    });
+  }
   parseResponse(
     successEnvelopeSchema(resetRequestResponseSchema),
     response.data,
@@ -93,12 +100,34 @@ export async function confirmPasswordReset(
   token: string,
   newPassword: string,
 ): Promise<void> {
-  const response = await apiClient.post<unknown>(
-    "/auth/password-reset/confirm",
-    { token, newPassword },
-    publicRequest,
-  );
+  const response = await postPasswordReset("/auth/password-reset/confirm", {
+    token,
+    newPassword,
+  });
   parseResponse(successEnvelopeSchema(z.null()), response.data);
+}
+
+async function postPasswordReset(
+  path: string,
+  payload: Record<string, string>,
+) {
+  const body = JSON.stringify(payload);
+  if (
+    new TextEncoder().encode(body).byteLength > PASSWORD_RESET_REQUEST_MAX_BYTES
+  ) {
+    throw new ApiError({
+      status: null,
+      message: "The password-reset request is too large to process.",
+      fieldErrors: {},
+      kind: "unknown",
+    });
+  }
+  return apiClient.post<unknown>(path, body, {
+    headers: {
+      ...publicRequest.headers,
+      "Content-Type": "application/json",
+    },
+  });
 }
 
 function parseResponse<T>(schema: z.ZodType<T>, value: unknown): T {

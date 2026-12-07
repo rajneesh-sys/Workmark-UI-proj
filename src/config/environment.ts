@@ -3,6 +3,12 @@ export interface ApiBaseUrlConfiguration {
   error: string | null;
 }
 
+export const PASSWORD_RESET_REQUEST_MAX_BYTES = 4096;
+
+export function isPasswordResetEnabled(value: string | undefined): boolean {
+  return value === "true";
+}
+
 const invalidApiBaseUrlMessage =
   "WorkMark is not configured to connect securely. Contact your administrator.";
 
@@ -23,6 +29,7 @@ export function validateApiBaseUrl(
     if (
       !["http:", "https:"].includes(url.protocol) ||
       !url.hostname ||
+      url.hostname.includes("*") ||
       url.username ||
       url.password ||
       url.search ||
@@ -51,4 +58,7 @@ export const environment = {
   apiBaseUrlError: apiConfiguration.error,
   isDevelopment: import.meta.env.DEV,
   isProduction: import.meta.env.PROD,
+  passwordResetEnabled: isPasswordResetEnabled(
+    import.meta.env["VITE_PASSWORD_RESET_ENABLED"],
+  ),
 } as const;

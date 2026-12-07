@@ -111,18 +111,16 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <RootRedirect /> },
       {
-        element: (
-          <PublicRoute>
-            <AuthLayout />
-          </PublicRoute>
-        ),
+        element: <AuthLayout />,
         children: [
           {
             path: "login",
             element: (
-              <LazyPage>
-                <SignInPage />
-              </LazyPage>
+              <PublicRoute>
+                <LazyPage>
+                  <SignInPage />
+                </LazyPage>
+              </PublicRoute>
             ),
           },
           {
@@ -141,11 +139,6 @@ export const router = createBrowserRouter([
               </LazyPage>
             ),
           },
-        ],
-      },
-      {
-        element: <AuthLayout />,
-        children: [
           {
             path: "activate",
             element: (
