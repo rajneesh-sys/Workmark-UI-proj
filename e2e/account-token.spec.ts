@@ -210,3 +210,20 @@ test("removes development reset tokens from the URL without enabling production 
   await expect(page).toHaveURL("/reset-password?source=recovery");
   await expect(page.getByLabel("New password")).toBeVisible();
 });
+
+for (const path of ["/activate", "/reset-password"]) {
+  test(`${path} keeps action tokens out of storage and console`, async ({
+    page,
+  }) => {
+    const token = "private-token-".repeat(4);
+    const messages: string[] = [];
+    page.on("console", (message) => messages.push(message.text()));
+    await page.goto(`${path}?token=${token}`);
+    await expect(page).toHaveURL(path);
+    const storage = await page.evaluate(() =>
+      JSON.stringify({ ...localStorage, ...sessionStorage }),
+    );
+    expect(storage).not.toContain(token);
+    expect(messages.join("\n")).not.toContain(token);
+  });
+}

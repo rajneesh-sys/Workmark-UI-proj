@@ -16,10 +16,33 @@ npm audit
 npm audit --omit=dev
 ```
 
-The production build must receive a valid absolute HTTPS
-`VITE_API_BASE_URL`. Invalid or missing production configuration causes API
-requests to fail closed before network dispatch; the value is public routing
-configuration, not a secret.
+The deployment workflow requires these non-secret GitHub Actions repository
+variables (or environment variables if the job is associated with that
+environment):
+
+- `VITE_API_BASE_URL`: `https://api.workmark.in/api/v1`, with no trailing slash.
+- `EXPECTED_API_ORIGIN`: `https://api.workmark.in`, with no path.
+
+Both are public routing configuration, not secrets. Set them independently
+after verifying the intended target. The build fails if either is missing,
+invalid, non-HTTPS, mismatched, or the API path is not exactly `/api/v1`.
+Vite embeds the API URL in the public frontend bundle; never put credentials
+or other secrets in `VITE_` variables. Keep the existing Azure deployment
+token in GitHub Secrets. The deployment workflow calls the complete CI suite
+before upload, including mocked browser tests; it does not run live tests.
+Draft pull requests run the checks without deploying a preview; marking a pull
+request ready for review enables the existing Azure preview deployment.
+
+The build adds the configured API origin to the CSP in the generated
+`dist/staticwebapp.config.json`, retaining the source configuration's SPA
+fallback and headers. Inline style attributes are allowed for dynamically
+positioned UI components; inline scripts are not. Verify the actual Azure
+response headers, CORS, authentication routes, and UI in an authorized staging
+environment before promoting. Do not edit the generated file after building.
+For local production builds, supply both variables externally. A rollback is
+to redeploy the previous verified Azure Static Web Apps artifact and restore
+its matching public configuration; do not remove the existing security headers
+or enable password reset as a workaround.
 
 ## Hosting and security controls
 

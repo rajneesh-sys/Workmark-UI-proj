@@ -33,6 +33,12 @@ This is a missing verification-coverage gap. It must not be described as a
 confirmed exploitable backend vulnerability unless testing demonstrates
 improper behavior.
 
+Review of backend commit `57baa8743164e29f6a994411c6855466235c75a9`
+confirmed the controller's `@Valid` and DTO constraints, expiry check, and a
+service-level replay test. It did not establish passing HTTP-boundary tests
+for malformed, missing, expired, and reused tokens, nor that the reviewed
+commit is deployed. The production gate therefore remains closed.
+
 ## Required controller/API regression tests
 
 Add tests through the controller/API boundary for:
