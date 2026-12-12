@@ -147,6 +147,30 @@ There is no dedicated open-session endpoint, so older open check-ins can only
 be confirmed by the backend on an action. See the [attendance contract audit](./ATTENDANCE_MANAGEMENT_AUDIT.md)
 for verified fields, status values, sorting, conflicts, and integration gaps.
 
+## Reporting endpoints
+
+The reporting feature uses the shared Axios client and cancellable TanStack
+Query hooks in `src/features/reporting/`. The backend remains the authority for
+tenant and manager direct-report scope; the frontend does not send a tenant
+identifier or infer unsupported metrics.
+
+| Report             | Endpoint                                               | Frontend behavior                                                                                    |
+| ------------------ | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Workforce summary  | `GET /reporting/workforce/summary`                     | Company Admin, HR, and Manager overview with current employee and department attribution             |
+| Joining trend      | `GET /reporting/workforce/joining-trend`               | Uses the selected date range and displays current mutable joining dates                              |
+| Attendance summary | `GET /reporting/attendance/summary`                    | Sends `groupBy=day`; displays recorded rows and does not infer absence from missing rows             |
+| Leave summary      | `GET /reporting/leave/summary`                         | Sends `groupBy=status`; displays returned status groups only                                         |
+| Upcoming leave     | `GET /reporting/leave/upcoming`                        | Displays backend-provided upcoming request/person counts                                             |
+| Pending leave      | `GET /reporting/leave/pending`                         | Requests pending metrics only for roles allowed to approve leave                                     |
+| Export             | `GET /reporting/exports/{reportType}?format=csv\|xlsx` | Uses authenticated Blob requests, sanitized server filenames, and revokes object URLs after download |
+
+Reports are available to Company Admin, HR, Manager, and Employee roles where
+the backend permits the corresponding scope; Super Admin is not given a
+tenant-reporting route. The UI explicitly labels current attribution and
+leaves deferred metrics such as absenteeism, payroll-ready time, historical
+department attribution, and approval turnaround unavailable until supported
+backend contracts exist.
+
 `login` validates the success envelope and response fields at runtime before the token or user enters application state. `/auth/me` returns a role, not granular permission claims; the client uses the audited role matrix for UX and does not infer extra permissions. Activation/reset pages capture `/activate?token=...` and `/reset-password?token=...` in transient state and remove the token from the current URL. Backend email links use `WORKMARK_FRONTEND_BASE_URL`; configure it to the deployed frontend origin and ensure hosting logs redact the initial request query string. See [security hardening](./FRONTEND_SECURITY_HARDENING.md) and the backend repository's `docs/integration/BACKEND_IMPLEMENTATION_REPORT.md`.
 
 ## Errors and authorization

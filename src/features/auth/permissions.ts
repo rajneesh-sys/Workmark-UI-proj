@@ -8,6 +8,7 @@ export type AppArea =
   | "departments"
   | "leave"
   | "attendance"
+  | "reporting"
   | "account";
 
 const areaRoles: Record<AppArea, readonly Role[]> = {
@@ -34,6 +35,12 @@ const areaRoles: Record<AppArea, readonly Role[]> = {
     UserRole.Employee,
   ],
   attendance: [
+    UserRole.CompanyAdmin,
+    UserRole.HR,
+    UserRole.Manager,
+    UserRole.Employee,
+  ],
+  reporting: [
     UserRole.CompanyAdmin,
     UserRole.HR,
     UserRole.Manager,

@@ -324,3 +324,100 @@ export interface AttendanceCorrectionView {
 }
 
 export type ApiData<T> = ApiResponse<T>;
+
+export type ReportingScope = "COMPANY" | "DIRECT_REPORTS" | "SELF";
+
+export interface ReportingMetadata {
+  generatedAt: string;
+  timeZoneId: string;
+  scope: ReportingScope;
+  attribution: "CURRENT";
+  from: string | null;
+  to: string | null;
+}
+
+export type ReportingPage<T> = PageResponse<T>;
+
+export interface WorkforceDepartmentReport {
+  departmentId: string | null;
+  departmentName: string | null;
+  count: number;
+}
+
+export interface WorkforceReport {
+  metadata: ReportingMetadata;
+  total: number;
+  active: number;
+  inactive: number;
+  departments: ReportingPage<WorkforceDepartmentReport>;
+}
+
+export interface JoiningTrendReport {
+  month: string;
+  count: number;
+}
+
+export interface AttendanceReportRow {
+  id: string;
+  employeeId: string;
+  employeeCode: string;
+  attendanceDate: string;
+  checkInTime: string;
+  checkOutTime: string | null;
+  totalWorkingMinutes: number | null;
+  status: AttendanceStatus;
+  employmentStatus: "ACTIVE" | "INACTIVE";
+}
+
+export interface AttendanceReportGroup {
+  key: string | null;
+  departmentName: string | null;
+  recordCount: number;
+  present: number;
+  absent: number;
+  halfDay: number;
+  late: number;
+  onLeave: number;
+  completedMinutes: number;
+  incompleteCount: number;
+  missingCheckoutCount: number;
+}
+
+export interface LeaveReportRow {
+  id: string;
+  employeeId: string;
+  employeeCode: string;
+  leaveType: LeaveView["leaveType"];
+  startDate: string;
+  endDate: string;
+  numberOfDays: number;
+  status: LeaveStatus;
+  employmentStatus: "ACTIVE" | "INACTIVE";
+}
+
+export interface LeaveReportGroup {
+  key: string | null;
+  departmentName: string | null;
+  requestCount: number;
+}
+
+export interface UpcomingLeaveReport {
+  metadata: ReportingMetadata;
+  requestCount: number;
+  employeeCount: number;
+  page: ReportingPage<LeaveReportRow>;
+}
+
+export interface PendingLeaveReportRow extends Omit<LeaveReportRow, "status"> {
+  submittedAt: string | null;
+  ageMinutes: number | null;
+  activeEmployee: boolean;
+}
+
+export interface PendingLeaveReport {
+  metadata: ReportingMetadata;
+  pendingRequestCount: number;
+  activeEmployeeRequestCount: number;
+  unknownSubmissionCount: number;
+  page: ReportingPage<PendingLeaveReportRow>;
+}

@@ -84,5 +84,18 @@ describe("role access utilities", () => {
     expect(
       getNavigationForRole(UserRole.HR).map((item) => item.label),
     ).not.toContain("User accounts");
+    for (const role of [
+      UserRole.CompanyAdmin,
+      UserRole.HR,
+      UserRole.Manager,
+      UserRole.Employee,
+    ]) {
+      expect(
+        getNavigationForRole(role).find((item) => item.label === "Reports"),
+      ).toMatchObject({ href: "/reporting" });
+    }
+    expect(
+      getNavigationForRole(UserRole.SuperAdmin).map((item) => item.label),
+    ).not.toContain("Reports");
   });
 });
