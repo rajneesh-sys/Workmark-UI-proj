@@ -60,6 +60,11 @@ const AttendancePage = lazy(() =>
     default: module.AttendancePage,
   })),
 );
+const ReportingPage = lazy(() =>
+  import("../features/reporting/ReportingPage").then((module) => ({
+    default: module.ReportingPage,
+  })),
+);
 const SignInPage = lazy(() =>
   import("../features/auth/SignInPage").then((module) => ({
     default: module.SignInPage,
@@ -281,6 +286,14 @@ export const router = createBrowserRouter([
                 element: (
                   <LazyPage>
                     <AttendancePage />
+                  </LazyPage>
+                ),
+              },
+              {
+                path: "reporting",
+                element: (
+                  <LazyPage>
+                    <ReportingPage />
                   </LazyPage>
                 ),
               },

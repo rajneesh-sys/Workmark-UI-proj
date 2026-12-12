@@ -108,8 +108,17 @@ unavailable or incompatible backend.
 
 ## Verification status
 
-Repository validation status is recorded with the associated frontend change.
+Repository validation for the reporting integration includes frontend
+typecheck, ESLint, focused reporting/navigation tests, the full frontend unit
+suite, and a production build with valid production configuration. The backend
+regression suite and dependency scan also pass; the dependency scan reports no
+known vulnerabilities but does not include Sonatype OSS Index because
+credentials were not configured. Repository-wide Prettier check remains
+non-clean because of existing formatting discrepancies outside this feature;
+the reporting files were formatted independently.
+
 No production deployment, live backend, hosting headers, CORS configuration,
+Azure/PostgreSQL capacity, concurrent export behavior, heap/RSS/GC evidence,
 or log redaction pipeline is verified by repository-only tests.
 
 ## Phase 8 live integration status

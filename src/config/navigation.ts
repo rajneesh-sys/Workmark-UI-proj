@@ -2,6 +2,7 @@ import {
   Building2,
   CalendarDays,
   Clock3,
+  BarChart3,
   LayoutDashboard,
   Settings2,
   UsersRound,
@@ -81,6 +82,12 @@ export const navigationItems: readonly NavigationItem[] = [
     label: "Attendance",
     href: "/attendance",
     icon: Clock3,
+    roles: companyRoles,
+  },
+  {
+    label: "Reports",
+    href: "/reporting",
+    icon: BarChart3,
     roles: companyRoles,
   },
   {

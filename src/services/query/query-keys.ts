@@ -67,4 +67,22 @@ export const queryKeys = {
       filters: Readonly<Record<string, string | number | undefined>>,
     ) => ["attendance", "corrections", attendanceId, filters] as const,
   },
+  reporting: {
+    all: ["reporting"] as const,
+    workforce: (
+      filters: Readonly<Record<string, string | number | undefined>>,
+    ) => ["reporting", "workforce", filters] as const,
+    joining: (filters: Readonly<Record<string, string | number | undefined>>) =>
+      ["reporting", "joining", filters] as const,
+    attendance: (
+      filters: Readonly<Record<string, string | number | undefined>>,
+    ) => ["reporting", "attendance", filters] as const,
+    leave: (filters: Readonly<Record<string, string | number | undefined>>) =>
+      ["reporting", "leave", filters] as const,
+    upcoming: (
+      filters: Readonly<Record<string, string | number | undefined>>,
+    ) => ["reporting", "upcoming", filters] as const,
+    pending: (filters: Readonly<Record<string, string | number | undefined>>) =>
+      ["reporting", "pending", filters] as const,
+  },
 } as const;
