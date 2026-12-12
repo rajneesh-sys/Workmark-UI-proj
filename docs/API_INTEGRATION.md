@@ -154,15 +154,15 @@ Query hooks in `src/features/reporting/`. The backend remains the authority for
 tenant and manager direct-report scope; the frontend does not send a tenant
 identifier or infer unsupported metrics.
 
-| Report             | Endpoint                                               | Frontend behavior                                                                                    |
-| ------------------ | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Workforce summary  | `GET /reporting/workforce/summary`                     | Company Admin, HR, and Manager overview with current employee and department attribution             |
-| Joining trend      | `GET /reporting/workforce/joining-trend`               | Uses the selected date range and displays current mutable joining dates                              |
-| Attendance summary | `GET /reporting/attendance/summary`                    | Sends `groupBy=day`; displays recorded rows and does not infer absence from missing rows             |
-| Leave summary      | `GET /reporting/leave/summary`                         | Sends `groupBy=status`; displays returned status groups only                                         |
-| Upcoming leave     | `GET /reporting/leave/upcoming`                        | Displays backend-provided upcoming request/person counts                                             |
-| Pending leave      | `GET /reporting/leave/pending`                         | Requests pending metrics only for roles allowed to approve leave                                     |
-| Export             | `GET /reporting/exports/{reportType}?format=csv\|xlsx` | Uses authenticated Blob requests, sanitized server filenames, and revokes object URLs after download |
+| Report             | Endpoint                                               | Frontend behavior                                                                                             |
+| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Workforce summary  | `GET /reporting/workforce/summary`                     | Company Admin, HR, and Manager overview with current employee and department attribution                      |
+| Joining trend      | `GET /reporting/workforce/joining-trend`               | Uses the selected date range and displays current mutable joining dates                                       |
+| Attendance summary | `GET /reporting/attendance/summary`                    | Sends `groupBy=day`; displays recorded rows and does not infer absence from missing rows                      |
+| Leave summary      | `GET /reporting/leave/summary`                         | Sends `groupBy=status`; displays returned status groups only                                                  |
+| Upcoming leave     | `GET /reporting/leave/upcoming`                        | Displays backend-provided upcoming request/person counts                                                      |
+| Pending leave      | `GET /reporting/leave/pending`                         | Requests pending metrics only for roles allowed to approve leave                                              |
+| Export             | `GET /reporting/exports/{reportType}?format=csv\|xlsx` | Uses authenticated Blob requests with a 60-second timeout, sanitized server filenames, and object URL cleanup |
 
 Reports are available to Company Admin, HR, Manager, and Employee roles where
 the backend permits the corresponding scope; Super Admin is not given a

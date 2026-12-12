@@ -11,6 +11,8 @@ import type {
   WorkforceReport,
 } from "../../types/api";
 
+const exportRequestTimeoutMs = 60_000;
+
 export interface ReportingFilters {
   page?: number;
   size?: number;
@@ -118,6 +120,7 @@ export async function downloadReport(
     {
       params: { ...params, format },
       responseType: "blob",
+      timeout: exportRequestTimeoutMs,
       headers: {
         Accept:
           format === "csv"

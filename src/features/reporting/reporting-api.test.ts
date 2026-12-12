@@ -85,6 +85,7 @@ describe("reporting API services", () => {
       to: "2026-03-31",
       format: "csv",
     });
+    expect(requests[0]?.timeout).toBe(60_000);
     expect(result.filename).toBe("leave_report.csv");
     expect(createObjectUrl).toHaveBeenCalledOnce();
     expect(click).toHaveBeenCalledOnce();
