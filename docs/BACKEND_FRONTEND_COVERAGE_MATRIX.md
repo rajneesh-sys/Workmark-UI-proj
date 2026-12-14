@@ -105,6 +105,22 @@ exists.
 | `POST /attendance/{id}/corrections` | Company Admin, HR                    | Current company; immutable before/after audit               | Existing Phase 5  |
 | `GET /attendance/{id}/corrections`  | Company Admin, HR                    | Current company                                             | Existing Phase 5  |
 
+## Release 1.2 delivered backend scope
+
+The current backend source adds V19 holiday calendar management. The frontend
+holiday workflow and current backend-supported contract mapping are documented
+in [RELEASE_1_2_FRONTEND_STATUS.md](./RELEASE_1_2_FRONTEND_STATUS.md).
+Supported operations include tenant-scoped calendar listing/details, draft
+creation, holiday listing/addition, publish, and archive. The controller
+provides no edit/delete operations. Weekly-off creation/checking, employee
+assignment, and audit-log endpoints have no complete list/manage UI contract.
+
+The backend tree does **not** contain the planned Release 1.2 leave accrual or
+holiday-aware leave calculation additions, attendance policies, or employee
+regularization workflow. Existing leave policy DTOs remain the Release 1.1
+shape. Existing attendance correction is a separate HR/Company Admin-only
+operation; it must not be presented as employee regularization.
+
 ## Infrastructure and absent capabilities
 
 `GET /actuator/health/**` and `GET /actuator/info` are public operational

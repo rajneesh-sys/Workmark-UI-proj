@@ -79,6 +79,12 @@ export const navigationItems: readonly NavigationItem[] = [
     roles: companyRoles,
   },
   {
+    label: "Holidays",
+    href: "/holidays",
+    icon: CalendarDays,
+    roles: companyRoles,
+  },
+  {
     label: "Attendance",
     href: "/attendance",
     icon: Clock3,

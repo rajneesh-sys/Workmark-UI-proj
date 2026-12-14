@@ -142,6 +142,30 @@ export interface CompanyHistoryEntry {
   reason: string | null;
 }
 
+export interface HolidayCalendarView {
+  id: string;
+  companyId: string;
+  calendarName: string;
+  year: number;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  createdBy: string;
+  updatedBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HolidayView {
+  id: string;
+  calendarId: string;
+  holidayDate: string;
+  holidayName: string;
+  holidayType: "MANDATORY" | "OPTIONAL";
+  description: string | null;
+  createdAt: string;
+}
+
 export interface LifecycleReasonRequest {
   reason: string;
 }

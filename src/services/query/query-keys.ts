@@ -48,6 +48,15 @@ export const queryKeys = {
       filters: Readonly<Record<string, string | number | undefined>>,
     ) => ["leave", "ledger", employeeId, filters] as const,
   },
+  holidays: {
+    all: ["holidays"] as const,
+    calendars: (companyId: string) =>
+      ["holidays", "calendars", companyId] as const,
+    calendar: (companyId: string, calendarId: string) =>
+      ["holidays", "calendar", companyId, calendarId] as const,
+    list: (companyId: string, calendarId: string) =>
+      ["holidays", "list", companyId, calendarId] as const,
+  },
   attendance: {
     all: ["attendance"] as const,
     list: (filters: Readonly<Record<string, string | number | undefined>>) =>

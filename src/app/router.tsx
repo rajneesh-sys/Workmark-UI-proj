@@ -20,6 +20,11 @@ const LeavesPage = lazy(() =>
     default: module.LeavesPage,
   })),
 );
+const HolidayCalendarPage = lazy(() =>
+  import("../features/holidays/HolidayCalendarPage").then((module) => ({
+    default: module.HolidayCalendarPage,
+  })),
+);
 const EmployeeDirectoryPage = lazy(() =>
   import("../features/employees/EmployeeDirectoryPage").then((module) => ({
     default: module.EmployeeDirectoryPage,
@@ -278,6 +283,14 @@ export const router = createBrowserRouter([
                 element: (
                   <LazyPage>
                     <LeavesPage />
+                  </LazyPage>
+                ),
+              },
+              {
+                path: "holidays",
+                element: (
+                  <LazyPage>
+                    <HolidayCalendarPage />
                   </LazyPage>
                 ),
               },
