@@ -692,6 +692,7 @@ describe("authentication pages", () => {
 
   it.each([
     [400, /invalid, expired, already used, or revoked/i],
+    [403, /reset was blocked by the service/i],
     [413, /request is too large to process/i],
     [503, /temporarily unavailable/i],
     [500, /could not be completed/i],
