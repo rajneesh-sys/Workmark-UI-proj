@@ -543,6 +543,9 @@ function getResetErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 401) {
     return "We couldn’t verify this reset link. Request new reset instructions.";
   }
+  if (error instanceof ApiError && error.status === 403) {
+    return "Password reset was blocked by the service. Contact your administrator for assistance.";
+  }
   return getAuthErrorMessage(error);
 }
 
