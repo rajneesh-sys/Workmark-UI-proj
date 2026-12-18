@@ -197,6 +197,76 @@ export interface EmployeeView {
   status: "ACTIVE" | "INACTIVE";
 }
 
+export type EmployeeImportStatus =
+  "PENDING_CONFIRMATION" | "COMPLETED" | "REJECTED" | "FAILED" | "EXPIRED";
+export type EmployeeImportMode = "ALL_OR_NOTHING" | "VALID_ROWS_ONLY";
+export type EmployeeImportFileFormat = "CSV" | "XLSX" | "XLS";
+export type EmployeeImportRowStatus =
+  "VALID" | "INVALID" | "DUPLICATE" | "CREATED" | "SKIPPED";
+
+export interface EmployeeImportRowError {
+  field: string | null;
+  code: string;
+  message: string;
+}
+
+export interface EmployeeImportRow {
+  rowNumber: number;
+  status: EmployeeImportRowStatus;
+  values: Record<string, string>;
+  errors: EmployeeImportRowError[];
+  warnings: EmployeeImportRowError[];
+  employeeId: string | null;
+}
+
+export interface EmployeeImportSummary {
+  totalRows: number;
+  validRows: number;
+  invalidRows: number;
+  duplicateRows: number;
+  createdRows: number | null;
+  skippedRows: number | null;
+  accountsProvisioned: number | null;
+}
+
+export interface EmployeeImportView {
+  id: string;
+  fileName: string;
+  fileFormat: EmployeeImportFileFormat;
+  status: EmployeeImportStatus;
+  mode: EmployeeImportMode | null;
+  provisionAccounts: boolean;
+  actorId: string;
+  actorEmail: string | null;
+  createdAt: string;
+  expiresAt: string;
+  completedAt: string | null;
+  failureReason: string | null;
+  summary: EmployeeImportSummary;
+  ignoredColumns: string[];
+  rows?: EmployeeImportRow[] | null;
+}
+
+export interface EmployeeImportConfirmRequest {
+  mode: EmployeeImportMode;
+  provisionAccounts: boolean;
+}
+
+export interface EmployeeImportTemplateColumn {
+  field: string;
+  header: string;
+  required: boolean;
+  description: string;
+  example: string;
+}
+
+export interface EmployeeImportLimits {
+  maxFileBytes: number;
+  maxRows: number;
+  acceptedExtensions: string[];
+  columns: EmployeeImportTemplateColumn[];
+}
+
 export interface DepartmentRequest {
   departmentName: string;
   description: string | null;

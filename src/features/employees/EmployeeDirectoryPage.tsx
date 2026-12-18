@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, Search, UsersRound } from "lucide-react";
+import { Plus, Search, Upload, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   Card,
@@ -180,10 +180,16 @@ export function EmployeeDirectoryPage() {
           </p>
         </div>
         {canManage ? (
-          <Link className="button button--primary" to="/team/new">
-            <Plus size={16} aria-hidden="true" />
-            Add employee
-          </Link>
+          <div className="feature-page__actions">
+            <Link className="button button--secondary" to="/team/import">
+              <Upload size={16} aria-hidden="true" />
+              Import employees
+            </Link>
+            <Link className="button button--primary" to="/team/new">
+              <Plus size={16} aria-hidden="true" />
+              Add employee
+            </Link>
+          </div>
         ) : null}
       </header>
 

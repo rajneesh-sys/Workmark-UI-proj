@@ -57,6 +57,20 @@ Controller-wide roles are `COMPANY_ADMIN`, `HR`, `MANAGER`, `EMPLOYEE`; individu
 | `GET /employees/me` | `EMPLOYEE` | None | `EmployeeView` | Uses account-linked employee record; unlinked account gets 403. |
 | `PATCH /employees/{id}/status` | `COMPANY_ADMIN`, `HR` | No body | `EmployeeView` | UUID `id` path; required `status` query enum `ACTIVE`/`INACTIVE`. Deactivation deactivates linked user accounts and invalidates their tokens. Reactivation of the employee alone does not reactivate those accounts. |
 
+## Employee imports (`EmployeeImportController`)
+
+All routes require `COMPANY_ADMIN` or `HR` and are scoped to the caller's company. File-level failures return 400/413 with `data.file`; row-level results are part of the payload.
+
+| Endpoint | Roles | Request | Response | Notes |
+| --- | --- | --- | --- | --- |
+| `GET /employees/imports/limits` | `COMPANY_ADMIN`, `HR` | None | `EmployeeImportLimits` | Max bytes/rows, accepted extensions, template columns. |
+| `GET /employees/imports/template?format=csv\|xlsx` | `COMPANY_ADMIN`, `HR` | None | file | Tenant-scoped template download. |
+| `POST /employees/imports` | `COMPANY_ADMIN`, `HR` | multipart `file` | `EmployeeImportView` (201) | Validates and stages rows for 24 h; nothing written to employees. |
+| `GET /employees/imports` | `COMPANY_ADMIN`, `HR` | None | `PageResponse<EmployeeImportView>` | Audit history without `rows`; `page` query. |
+| `GET /employees/imports/{id}` | `COMPANY_ADMIN`, `HR` | None | `EmployeeImportView` | Includes rows; 404 for other tenants. |
+| `POST /employees/imports/{id}/confirm` | `COMPANY_ADMIN`, `HR` | `{ mode?, provisionAccounts? }` | `EmployeeImportView` | Re-validates and inserts atomically; `COMPLETED` or `REJECTED`; 409 when expired/finished; idempotent. |
+| `GET /employees/imports/{id}/error-report` | `COMPANY_ADMIN`, `HR` | None | CSV | Rows that were not imported, with messages; 410 once purged. |
+
 ## Departments (`DepartmentController`)
 
 | Method and URL | Authentication / role | Request | Success response | Query/path and tenant behavior |

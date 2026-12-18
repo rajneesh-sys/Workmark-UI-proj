@@ -17,6 +17,13 @@ export const queryKeys = {
       ["employees", "list", filters] as const,
     detail: (id: string) => ["employees", "detail", id] as const,
     me: ["employees", "me"] as const,
+    imports: {
+      all: ["employees", "imports"] as const,
+      limits: ["employees", "imports", "limits"] as const,
+      history: (page: number) =>
+        ["employees", "imports", "history", page] as const,
+      detail: (id: string) => ["employees", "imports", "detail", id] as const,
+    },
   },
   departments: {
     all: ["departments"] as const,

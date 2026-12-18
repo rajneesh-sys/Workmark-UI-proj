@@ -40,6 +40,11 @@ const EmployeeFormPage = lazy(() =>
     default: module.EmployeeFormPage,
   })),
 );
+const EmployeeImportPage = lazy(() =>
+  import("../features/employees/EmployeeImportPage").then((module) => ({
+    default: module.EmployeeImportPage,
+  })),
+);
 const DepartmentDirectoryPage = lazy(() =>
   import("../features/departments/DepartmentDirectoryPage").then((module) => ({
     default: module.DepartmentDirectoryPage,
@@ -221,6 +226,16 @@ export const router = createBrowserRouter([
                   <PermissionGuard roles={employeeManagerRoles}>
                     <LazyPage>
                       <EmployeeFormPage />
+                    </LazyPage>
+                  </PermissionGuard>
+                ),
+              },
+              {
+                path: "team/import",
+                element: (
+                  <PermissionGuard roles={employeeManagerRoles}>
+                    <LazyPage>
+                      <EmployeeImportPage />
                     </LazyPage>
                   </PermissionGuard>
                 ),
