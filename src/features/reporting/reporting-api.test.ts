@@ -43,6 +43,7 @@ beforeEach(() => {
 afterEach(() => {
   apiClient.defaults.adapter = originalAdapter;
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe("reporting API services", () => {
@@ -64,7 +65,8 @@ describe("reporting API services", () => {
     });
   });
 
-  it("downloads a sanitized server filename and always revokes the object URL", async () => {
+  it("downloads a sanitized filename before revoking its object URL", async () => {
+    vi.useFakeTimers();
     const objectUrl = "blob:test-report";
     const createObjectUrl = vi
       .spyOn(URL, "createObjectURL")
@@ -89,6 +91,8 @@ describe("reporting API services", () => {
     expect(result.filename).toBe("leave_report.csv");
     expect(createObjectUrl).toHaveBeenCalledOnce();
     expect(click).toHaveBeenCalledOnce();
+    expect(revokeObjectUrl).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
     expect(revokeObjectUrl).toHaveBeenCalledWith(objectUrl);
   });
 
