@@ -22,7 +22,11 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { Pagination } from "../../components/ui/Pagination";
-import { downloadReport, type ExportReportType } from "./reporting-api";
+import {
+  downloadReport,
+  exportRequiresDateRange,
+  type ExportReportType,
+} from "./reporting-api";
 import {
   useAttendanceReport,
   useJoiningTrend,
@@ -451,9 +455,11 @@ export function ReportingPage() {
       );
     } catch (error) {
       setExportMessage(
-        error instanceof ApiError
-          ? error.message
-          : "The export could not be prepared.",
+        error instanceof ApiError && error.status === 413
+          ? "The export exceeds the report size limit. Narrow the report filters and try again."
+          : error instanceof ApiError
+            ? error.message
+            : "The export could not be prepared.",
       );
     } finally {
       setExporting(false);
@@ -560,7 +566,10 @@ export function ReportingPage() {
             <Button
               type="button"
               onClick={() => void handleExport()}
-              disabled={exporting || !from || !to}
+              disabled={
+                exporting ||
+                (exportRequiresDateRange(exportType) && (!from || !to))
+              }
             >
               {exporting ? (
                 <RefreshCw size={16} aria-hidden="true" className="spin" />

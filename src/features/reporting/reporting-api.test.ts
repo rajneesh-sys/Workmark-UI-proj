@@ -91,4 +91,41 @@ describe("reporting API services", () => {
     expect(click).toHaveBeenCalledOnce();
     expect(revokeObjectUrl).toHaveBeenCalledWith(objectUrl);
   });
+
+  it.each([
+    ["workforce-summary", false],
+    ["employee-directory", false],
+    ["leave-pending", false],
+    ["joining-trend", true],
+    ["attendance-records", true],
+    ["attendance-monthly", true],
+    ["leave-requests", true],
+    ["leave-employees", true],
+    ["leave-upcoming", true],
+  ] as const)(
+    "sends the supported date filters for %s in both formats",
+    async (reportType, usesDates) => {
+      vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test-report");
+      vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+        () => undefined,
+      );
+
+      for (const format of ["csv", "xlsx"] as const) {
+        await downloadReport(reportType, format, {
+          from: "2026-03-01",
+          to: "2026-03-31",
+          departmentId: "department",
+        });
+        const request = requests.at(-1);
+        expect(request?.url).toBe(`/reporting/exports/${reportType}`);
+        expect(request?.params).toEqual({
+          departmentId: "department",
+          ...(usesDates ? { from: "2026-03-01", to: "2026-03-31" } : {}),
+          format,
+        });
+        expect(request?.responseType).toBe("blob");
+      }
+    },
+  );
 });

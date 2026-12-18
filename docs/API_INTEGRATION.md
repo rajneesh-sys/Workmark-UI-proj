@@ -164,6 +164,11 @@ identifier or infer unsupported metrics.
 | Pending leave      | `GET /reporting/leave/pending`                         | Requests pending metrics only for roles allowed to approve leave                                              |
 | Export             | `GET /reporting/exports/{reportType}?format=csv\|xlsx` | Uses authenticated Blob requests with a 60-second timeout, sanitized server filenames, and object URL cleanup |
 
+Workforce summary, employee directory, and pending leave exports omit date
+filters and do not require a selected date range. Other export types use the
+selected `from` and `to` dates. The backend enforces report permissions and
+scope, export auditing, and row and byte limits.
+
 Reports are available to Company Admin, HR, Manager, and Employee roles where
 the backend permits the corresponding scope; Super Admin is not given a
 tenant-reporting route. The UI explicitly labels current attribution and
