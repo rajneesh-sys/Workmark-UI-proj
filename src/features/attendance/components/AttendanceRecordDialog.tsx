@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import {
   Card,
   CardContent,
@@ -39,8 +39,10 @@ import {
 import {
   attendanceStatuses,
   companyLocalDateTimeToInstant,
+  eligibleCorrectionStatuses,
   formatAttendanceDate,
   formatAttendanceTimestamp,
+  formatElapsedWorkingTime,
   formatWorkingMinutes,
   instantToCompanyLocalDateTime,
   isKnownAttendanceStatus,
@@ -64,6 +66,23 @@ const correctionFormSchema = z.object({
 });
 
 type CorrectionFormValues = z.infer<typeof correctionFormSchema>;
+
+function unchangedLocalTime(
+  value: string,
+  original: string,
+  timeZoneId: string,
+): boolean {
+  const normalize = (text: string) => {
+    const match = /^(.{16})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(text);
+    return match
+      ? `${match[1]}:${match[2] ?? "00"}.${(match[3] ?? "").padEnd(3, "0")}`
+      : text;
+  };
+  return (
+    normalize(value) ===
+    normalize(instantToCompanyLocalDateTime(original, timeZoneId))
+  );
+}
 
 function hasKnownAttendanceStatus(
   record: AttendanceView,
@@ -200,14 +219,64 @@ function AttendanceCorrectionForm({
       reason: "",
     },
   });
+  const [checkInValue, checkOutValue, selectedStatus] = useWatch({
+    control: form.control,
+    name: ["checkInTime", "checkOutTime", "status"],
+  });
+  const eligibility = useMemo(() => {
+    try {
+      const checkIn = unchangedLocalTime(
+        checkInValue,
+        record.checkInTime,
+        timeZoneId,
+      )
+        ? record.checkInTime
+        : companyLocalDateTimeToInstant(checkInValue, timeZoneId);
+      const checkOut = checkOutValue
+        ? record.checkOutTime &&
+          unchangedLocalTime(checkOutValue, record.checkOutTime, timeZoneId)
+          ? record.checkOutTime
+          : companyLocalDateTimeToInstant(checkOutValue, timeZoneId)
+        : null;
+      const statuses = eligibleCorrectionStatuses(checkIn, checkOut);
+      return {
+        statuses,
+        error: statuses.length ? null : "Check-out cannot be before check-in.",
+      };
+    } catch (error) {
+      return {
+        statuses: [] as readonly KnownAttendanceStatus[],
+        error:
+          error instanceof Error
+            ? error.message
+            : "Enter valid attendance times.",
+      };
+    }
+  }, [
+    checkInValue,
+    checkOutValue,
+    timeZoneId,
+    record.checkInTime,
+    record.checkOutTime,
+  ]);
+  const { setValue } = form;
+  useEffect(() => {
+    const first = eligibility.statuses[0];
+    if (first && !eligibility.statuses.includes(selectedStatus)) {
+      setValue("status", first, { shouldValidate: true });
+    }
+  }, [eligibility.statuses, selectedStatus, setValue]);
 
   function stageCorrection(values: CorrectionFormValues) {
     let checkInTime: string;
     try {
-      checkInTime = companyLocalDateTimeToInstant(
+      checkInTime = unchangedLocalTime(
         values.checkInTime,
+        record.checkInTime,
         timeZoneId,
-      );
+      )
+        ? record.checkInTime
+        : companyLocalDateTimeToInstant(values.checkInTime, timeZoneId);
     } catch (error) {
       form.setError("checkInTime", {
         message:
@@ -221,10 +290,15 @@ function AttendanceCorrectionForm({
     let checkOutTime: string | null = null;
     if (values.checkOutTime) {
       try {
-        checkOutTime = companyLocalDateTimeToInstant(
-          values.checkOutTime,
-          timeZoneId,
-        );
+        checkOutTime =
+          record.checkOutTime &&
+          unchangedLocalTime(
+            values.checkOutTime,
+            record.checkOutTime,
+            timeZoneId,
+          )
+            ? record.checkOutTime
+            : companyLocalDateTimeToInstant(values.checkOutTime, timeZoneId);
       } catch (error) {
         form.setError("checkOutTime", {
           message:
@@ -242,6 +316,16 @@ function AttendanceCorrectionForm({
       }
     }
 
+    if (
+      !eligibleCorrectionStatuses(checkInTime, checkOutTime).includes(
+        values.status,
+      )
+    ) {
+      form.setError("status", {
+        message: "Choose a status allowed for these times.",
+      });
+      return;
+    }
     setPendingRequest({
       attendanceDate: values.attendanceDate,
       checkInTime,
@@ -344,16 +428,24 @@ function AttendanceCorrectionForm({
               <select
                 id="correction-status"
                 className="field-input"
+                disabled={eligibility.statuses.length === 0}
                 aria-invalid={Boolean(form.formState.errors.status)}
                 {...form.register("status")}
               >
-                {attendanceStatuses.map((status) => (
+                {eligibility.statuses.length === 0 ? (
+                  <option value="">Enter valid times first</option>
+                ) : null}
+                {eligibility.statuses.map((status) => (
                   <option key={status} value={status}>
                     {status.replaceAll("_", " ")}
                   </option>
                 ))}
               </select>
             </FormField>
+            <p className="attendance-action__note">
+              {eligibility.error ??
+                "Present requires more than three hours. Completed records may use an authorized exception."}
+            </p>
             <FormField
               label="Correction reason"
               htmlFor="correction-reason"
@@ -369,7 +461,12 @@ function AttendanceCorrectionForm({
               />
             </FormField>
             <div className="feature-form__actions attendance-correction-form__actions">
-              <Button type="submit" disabled={mutation.isPending}>
+              <Button
+                type="submit"
+                disabled={
+                  mutation.isPending || eligibility.statuses.length === 0
+                }
+              >
                 Review correction
               </Button>
             </div>
@@ -436,7 +533,12 @@ export function AttendanceRecordDialog({
           </div>
           <div>
             <dt>Recorded working time</dt>
-            <dd>{formatWorkingMinutes(record.totalWorkingMinutes)}</dd>
+            <dd>
+              {formatElapsedWorkingTime(
+                record.checkInTime,
+                record.checkOutTime,
+              )}
+            </dd>
           </div>
           <div>
             <dt>Employee record</dt>

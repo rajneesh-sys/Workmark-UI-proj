@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
+  fireEvent,
   render,
   renderHook,
   screen,
@@ -31,6 +32,7 @@ vi.mock("./attendance-api", () => ({
   checkIn: vi.fn(),
   checkOut: vi.fn(),
   correctAttendance: vi.fn(),
+  getOpenAttendance: vi.fn(),
   getMonthlyAttendanceSummary: vi.fn(),
   listAttendanceCorrections: vi.fn(),
   listDailyAttendance: vi.fn(),
@@ -89,6 +91,7 @@ const summary: AttendanceSummary = {
   employeeId,
   year: 2026,
   month: 3,
+  inProgressDays: 0,
   presentDays: 1,
   absentDays: 0,
   halfDays: 0,
@@ -188,6 +191,7 @@ beforeEach(() => {
     emptyPage(),
   );
   vi.mocked(attendanceApi.checkIn).mockResolvedValue(attendance);
+  vi.mocked(attendanceApi.getOpenAttendance).mockResolvedValue(null);
 });
 
 describe("role-aware attendance pages", () => {
@@ -208,6 +212,51 @@ describe("role-aware attendance pages", () => {
       .calls[0]?.[0];
     expect(request).toBeDefined();
     expect(request).not.toHaveProperty("employeeId");
+  });
+
+  it("offers checkout for a legacy open PRESENT record", async () => {
+    const legacy = {
+      ...attendance,
+      checkOutTime: null,
+      totalWorkingMinutes: null,
+    };
+    vi.mocked(attendanceApi.getOpenAttendance).mockResolvedValue(legacy);
+    vi.mocked(attendanceApi.checkOut).mockResolvedValue({
+      ...legacy,
+      checkOutTime: "2026-03-10T10:00:00Z",
+      totalWorkingMinutes: 120,
+      status: "ABSENT",
+    });
+    const user = userEvent.setup();
+    renderAttendancePage(UserRole.Employee);
+    await user.click(
+      screen.getByRole("button", { name: "Enter EMPLOYEE attendance" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Check out" }));
+    await user.click(screen.getByRole("button", { name: "Confirm check-out" }));
+    await waitFor(() =>
+      expect(attendanceApi.checkOut).toHaveBeenCalledWith(undefined),
+    );
+  });
+
+  it("withholds attendance actions when the open-session request fails", async () => {
+    vi.mocked(attendanceApi.getOpenAttendance).mockRejectedValue(
+      new Error("Open session unavailable"),
+    );
+    const user = userEvent.setup();
+    renderAttendancePage(UserRole.Employee);
+    await user.click(
+      screen.getByRole("button", { name: "Enter EMPLOYEE attendance" }),
+    );
+    expect(
+      await screen.findByText("Unable to confirm attendance state"),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Check in" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Check out" }),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps correction controls hidden from managers", async () => {
@@ -245,6 +294,70 @@ describe("role-aware attendance pages", () => {
       attendance.id,
       expect.objectContaining({ page: 0, size: 20 }),
       expect.anything(),
+    );
+  });
+
+  it("only offers correction statuses eligible for the entered times", async () => {
+    const user = userEvent.setup();
+    renderAttendancePage(UserRole.HR);
+    await user.click(
+      screen.getByRole("button", { name: "Enter HR attendance" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "View details" }),
+    );
+    const status = await screen.findByLabelText("Status");
+    const checkout = screen.getByLabelText("Check-out time (optional)");
+    expect(status.querySelector('option[value="PRESENT"]')).not.toBeNull();
+    fireEvent.change(checkout, { target: { value: "2026-03-10T11:00:00" } });
+    await waitFor(() =>
+      expect(status.querySelector('option[value="PRESENT"]')).toBeNull(),
+    );
+    expect(status.querySelector('option[value="HALF_DAY"]')).not.toBeNull();
+    fireEvent.change(checkout, { target: { value: "2026-03-10T11:00:01" } });
+    await waitFor(() =>
+      expect(status.querySelector('option[value="PRESENT"]')).not.toBeNull(),
+    );
+    fireEvent.change(checkout, { target: { value: "" } });
+    await waitFor(() =>
+      expect(
+        status.querySelector('option[value="IN_PROGRESS"]'),
+      ).not.toBeNull(),
+    );
+    expect(status.querySelector('option[value="ABSENT"]')).toBeNull();
+  });
+
+  it("preserves unchanged fractional timestamps in a correction", async () => {
+    const preciseRecord = {
+      ...attendance,
+      checkInTime: "2026-03-10T08:00:00.123456Z",
+      checkOutTime: "2026-03-10T11:00:00.123457Z",
+      totalWorkingMinutes: 180,
+    };
+    vi.mocked(attendanceApi.listDailyAttendance).mockResolvedValue(
+      pageOf(preciseRecord),
+    );
+    vi.mocked(attendanceApi.correctAttendance).mockResolvedValue(preciseRecord);
+    const user = userEvent.setup();
+    renderAttendancePage(UserRole.HR);
+    await user.click(
+      screen.getByRole("button", { name: "Enter HR attendance" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "View details" }),
+    );
+    await user.type(screen.getByLabelText("Correction reason"), "Review");
+    await user.click(screen.getByRole("button", { name: "Review correction" }));
+    await user.click(screen.getByRole("button", { name: "Save correction" }));
+    await waitFor(() =>
+      expect(attendanceApi.correctAttendance).toHaveBeenCalledWith(
+        preciseRecord.id,
+        expect.objectContaining({
+          checkInTime: preciseRecord.checkInTime,
+          checkOutTime: preciseRecord.checkOutTime,
+          status: "PRESENT",
+        }),
+      ),
     );
   });
 

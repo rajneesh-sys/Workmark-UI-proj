@@ -5,7 +5,12 @@ import {
 } from "axios";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { apiClient } from "../../services/api/api-client";
-import { checkIn, correctAttendance, listMyAttendance } from "./attendance-api";
+import {
+  checkIn,
+  correctAttendance,
+  getOpenAttendance,
+  listMyAttendance,
+} from "./attendance-api";
 
 const timestamp = "2026-03-10T08:00:00Z";
 const attendance = {
@@ -83,6 +88,14 @@ describe("attendance API services", () => {
     expect(requests[0]?.method).toBe("post");
     expect(requests[0]?.url).toBe("/attendance/check-in");
     expect(requests[0]?.data).toBeUndefined();
+  });
+
+  it("requests open attendance without an employee ID for self and scopes staff requests", async () => {
+    expect(await getOpenAttendance()).toEqual(attendance);
+    await getOpenAttendance(attendance.employeeId);
+    expect(requests[0]?.url).toBe("/attendance/open");
+    expect(requests[0]?.params).toBeUndefined();
+    expect(requests[1]?.params).toEqual({ employeeId: attendance.employeeId });
   });
 
   it("sends the verified correction contract to the record-specific endpoint", async () => {

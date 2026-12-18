@@ -304,7 +304,7 @@ export interface AttendanceView {
 }
 
 export type KnownAttendanceStatus =
-  "PRESENT" | "ABSENT" | "HALF_DAY" | "LATE" | "ON_LEAVE";
+  "IN_PROGRESS" | "PRESENT" | "ABSENT" | "HALF_DAY" | "LATE" | "ON_LEAVE";
 
 export type AttendanceStatus = KnownAttendanceStatus | (string & {});
 
@@ -312,6 +312,7 @@ export interface AttendanceSummary {
   employeeId: string;
   year: number;
   month: number;
+  inProgressDays: number;
   presentDays: number;
   absentDays: number;
   halfDays: number;
@@ -397,6 +398,7 @@ export interface AttendanceReportGroup {
   key: string | null;
   departmentName: string | null;
   recordCount: number;
+  inProgress: number;
   present: number;
   absent: number;
   halfDay: number;

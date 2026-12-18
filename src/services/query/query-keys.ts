@@ -59,6 +59,8 @@ export const queryKeys = {
   },
   attendance: {
     all: ["attendance"] as const,
+    open: (employeeId?: string) =>
+      ["attendance", "open", employeeId ?? "self"] as const,
     list: (filters: Readonly<Record<string, string | number | undefined>>) =>
       ["attendance", "list", filters] as const,
     mine: (filters: Readonly<Record<string, string | number | undefined>>) =>

@@ -26,6 +26,7 @@ export const attendanceSummarySchema: z.ZodType<AttendanceSummary> = z.object({
   employeeId: uuidSchema,
   year: z.number().int(),
   month: z.number().int().min(1).max(12),
+  inProgressDays: z.number().int().nonnegative(),
   presentDays: z.number().int().nonnegative(),
   absentDays: z.number().int().nonnegative(),
   halfDays: z.number().int().nonnegative(),

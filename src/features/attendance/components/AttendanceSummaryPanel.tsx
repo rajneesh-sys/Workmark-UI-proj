@@ -48,7 +48,7 @@ export function AttendanceSummaryPanel({
             role="status"
             aria-label="Loading monthly attendance summary"
           >
-            {Array.from({ length: 6 }, (_, index) => (
+            {Array.from({ length: 7 }, (_, index) => (
               <Skeleton key={index} />
             ))}
           </div>
@@ -60,6 +60,10 @@ export function AttendanceSummaryPanel({
           />
         ) : summary ? (
           <dl className="attendance-summary-grid">
+            <div>
+              <dt>In progress</dt>
+              <dd>{summary.inProgressDays}</dd>
+            </div>
             <div>
               <dt>Present days</dt>
               <dd>{summary.presentDays}</dd>
