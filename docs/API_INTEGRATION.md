@@ -206,6 +206,12 @@ backend remains authoritative.
 | Error report   | `GET /employees/imports/{id}/error-report`         | CSV Blob download of rows that were not imported.                                                                                                                                                                                                            |
 | History        | `GET /employees/imports?page=`                     | Audit listing without row detail (available to the client; not yet surfaced in the UI).                                                                                                                                                                      |
 
+The upload limit is fetched from the backend and reflects its effective parser
+and multipart limits. The page blocks file selection/upload if the limits call
+fails instead of showing a potentially incorrect local fallback. The deployed
+Azure ingress or any upstream proxy must allow the advertised file size plus
+multipart framing overhead.
+
 The confirmation dialog states how many rows will be created/skipped and
 whether login accounts will be provisioned. Setup tokens are never part of the
 import contract. Row-level results are rendered inline and paginated client side

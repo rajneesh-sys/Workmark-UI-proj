@@ -223,6 +223,35 @@ beforeEach(() => {
 });
 
 describe("employee bulk import", () => {
+  it("does not display a fallback size or allow upload when server limits fail", async () => {
+    vi.mocked(getImportLimits)
+      .mockRejectedValueOnce(
+        new ApiError({
+          status: 503,
+          message: "limits unavailable",
+          fieldErrors: {},
+          kind: "http",
+        }),
+      )
+      .mockResolvedValue(limits);
+    const user = userEvent.setup();
+    renderImportPage();
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+
+    expect(
+      await screen.findByText(
+        "Unable to load current upload limits. Upload is disabled until they are available.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Maximum 2 MB/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("employee-import-file")).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Retry limits" }));
+    expect(
+      await screen.findByText(/Maximum 2 MB and 1000 rows per file/),
+    ).toBeVisible();
+    expect(screen.getByTestId("employee-import-file")).toBeEnabled();
+  });
   it("shows the import entry point only to Company Admin and HR", async () => {
     const user = userEvent.setup();
     const { unmount } = render(

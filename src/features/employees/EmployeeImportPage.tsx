@@ -41,7 +41,6 @@ import type {
 } from "../../types/api";
 import {
   confirmEmployeeImport,
-  defaultImportMaxFileBytes,
   downloadImportErrorReport,
   downloadImportTemplate,
   formatBytes,
@@ -255,8 +254,6 @@ export function EmployeeImportPage() {
     queryFn: ({ signal }) => getImportLimits(signal),
     staleTime: 10 * 60 * 1000,
   });
-  const maxFileBytes =
-    limitsQuery.data?.maxFileBytes ?? defaultImportMaxFileBytes;
 
   const templateMutation = useMutation({
     mutationFn: (format: ImportTemplateFormat) =>
@@ -305,11 +302,21 @@ export function EmployeeImportPage() {
         setFileMessage(null);
         return;
       }
-      const validation = validateImportFile(candidate, maxFileBytes);
+      if (!limitsQuery.data) {
+        setFile(null);
+        setFileMessage(
+          "Upload limits are unavailable. Retry loading them before selecting a file.",
+        );
+        return;
+      }
+      const validation = validateImportFile(
+        candidate,
+        limitsQuery.data.maxFileBytes,
+      );
       setFile(validation.ok ? candidate : null);
       setFileMessage(validation.ok ? null : (validation.message ?? null));
     },
-    [maxFileBytes, uploadMutation],
+    [limitsQuery.data, uploadMutation],
   );
   const onInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     selectFile(event.target.files?.[0] ?? null);
@@ -420,12 +427,33 @@ export function EmployeeImportPage() {
                   </div>
                 ))}
               </dl>
-              <p className="reporting-note">
-                Accepted formats: {importAcceptedExtensions.join(", ")}. Maximum{" "}
-                {formatBytes(maxFileBytes)} and{" "}
-                {limitsQuery.data?.maxRows ?? 1000} rows per file. Manager codes
-                may reference existing employees or other rows in the same file.
-              </p>
+              {limitsQuery.data ? (
+                <p className="reporting-note">
+                  Accepted formats: {importAcceptedExtensions.join(", ")}.
+                  Maximum {formatBytes(limitsQuery.data.maxFileBytes)} and{" "}
+                  {limitsQuery.data.maxRows} rows per file. Manager codes may
+                  reference existing employees or other rows in the same file.
+                </p>
+              ) : limitsQuery.isError ? (
+                <div className="form-alert" role="alert">
+                  <p>
+                    Unable to load current upload limits. Upload is disabled
+                    until they are available.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={limitsQuery.isFetching}
+                    onClick={() => void limitsQuery.refetch()}
+                  >
+                    {limitsQuery.isFetching ? "Retrying…" : "Retry limits"}
+                  </Button>
+                </div>
+              ) : (
+                <p className="reporting-note" aria-live="polite">
+                  Loading current upload limits…
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -453,6 +481,7 @@ export function EmployeeImportPage() {
                   <button
                     type="button"
                     className="import-dropzone__browse"
+                    disabled={!limitsQuery.data}
                     onClick={() => inputRef.current?.click()}
                   >
                     browse
@@ -467,6 +496,7 @@ export function EmployeeImportPage() {
                   type="file"
                   className="sr-only"
                   accept={importAcceptedExtensions.join(",")}
+                  disabled={!limitsQuery.data}
                   onChange={onInputChange}
                   data-testid="employee-import-file"
                 />
