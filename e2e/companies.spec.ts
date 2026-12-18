@@ -218,6 +218,7 @@ test("Super Admin manages company activation and lifecycle with audited reasons"
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(resendDialog).not.toBeVisible();
+  await expect(details).toBeVisible();
   await expect(resendButton).toBeFocused();
   await resendButton.click();
   await page
@@ -238,6 +239,7 @@ test("Super Admin manages company activation and lifecycle with audited reasons"
   expect(history).toHaveLength(0);
   await page.keyboard.press("Escape");
   await expect(reasonDialog).not.toBeVisible();
+  await expect(details).toBeVisible();
   await expect(suspendButton).toBeFocused();
 
   for (const [actionName, reason] of [
@@ -265,4 +267,6 @@ test("Super Admin manages company activation and lifecycle with audited reasons"
   expect(history).toHaveLength(4);
   expect(history[0]?.newStatus).toBe("SUSPENDED");
   expect(history[0]?.reason).toBe("Approved restoration review");
+  await page.keyboard.press("Escape");
+  await expect(details).not.toBeVisible();
 });
