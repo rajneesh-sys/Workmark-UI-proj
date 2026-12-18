@@ -188,8 +188,7 @@ export function AttendanceActionPanel({
               Exactly three hours or less is marked Absent.
             </p>
             <p className="attendance-action__note">
-              WorkMark records server time in the company timezone. The API does
-              not expose a separate open-session endpoint, so older open
+              WorkMark records server time in the company timezone. Open
               sessions are confirmed by the backend when an action is submitted.
             </p>
           </>

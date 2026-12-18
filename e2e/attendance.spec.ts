@@ -131,12 +131,91 @@ test("Super Admin cannot open tenant attendance routes directly", async ({
   ).toBeVisible();
 });
 
+test("employee can check out a legacy open session from an older date", async ({
+  page,
+}) => {
+  await mockTenantDashboard(page, companyId, employeeId);
+  const legacy = {
+    id: "44444444-4444-4444-8444-444444444444",
+    companyId,
+    employeeId,
+    attendanceDate: "2025-01-01",
+    checkInTime: "2025-01-01T22:00:00Z",
+    checkOutTime: null,
+    totalWorkingMinutes: null,
+    status: "PRESENT",
+  };
+  let open = true;
+  await page.route("**/attendance/open**", async (route) => {
+    expect(new URL(route.request().url()).searchParams.has("employeeId")).toBe(
+      false,
+    );
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(envelope(open ? legacy : null)),
+    });
+  });
+  await page.route("**/attendance/summary/monthly**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(
+        envelope({
+          employeeId,
+          year: 2026,
+          month: 1,
+          inProgressDays: 0,
+          presentDays: 0,
+          absentDays: 0,
+          halfDays: 0,
+          lateDays: 0,
+          onLeaveDays: 0,
+          totalWorkingMinutes: 0,
+        }),
+      ),
+    });
+  });
+  await page.route("**/attendance/check-out", async (route) => {
+    open = false;
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(
+        envelope({
+          ...legacy,
+          checkOutTime: "2025-01-02T06:00:00Z",
+          totalWorkingMinutes: 480,
+        }),
+      ),
+    });
+  });
+  await signIn(page, "EMPLOYEE");
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/attendance");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await page.getByRole("button", { name: "Check out", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm check-out" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Check in", exact: true }),
+  ).toBeVisible();
+});
+
 test("employee sees in-progress and final checkout status from the API", async ({
   page,
 }) => {
   await mockTenantDashboard(page, companyId, employeeId);
   const date = new Date().toISOString().slice(0, 10);
   let record: Record<string, unknown> | null = null;
+  await page.route("**/attendance/open**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(
+        envelope(record?.checkOutTime === null ? record : null),
+      ),
+    });
+  });
   await page.route("**/attendance/mine**", async (route) => {
     await route.fulfill({
       contentType: "application/json",

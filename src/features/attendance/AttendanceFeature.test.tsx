@@ -32,6 +32,7 @@ vi.mock("./attendance-api", () => ({
   checkIn: vi.fn(),
   checkOut: vi.fn(),
   correctAttendance: vi.fn(),
+  getOpenAttendance: vi.fn(),
   getMonthlyAttendanceSummary: vi.fn(),
   listAttendanceCorrections: vi.fn(),
   listDailyAttendance: vi.fn(),
@@ -190,6 +191,7 @@ beforeEach(() => {
     emptyPage(),
   );
   vi.mocked(attendanceApi.checkIn).mockResolvedValue(attendance);
+  vi.mocked(attendanceApi.getOpenAttendance).mockResolvedValue(null);
 });
 
 describe("role-aware attendance pages", () => {
@@ -210,6 +212,51 @@ describe("role-aware attendance pages", () => {
       .calls[0]?.[0];
     expect(request).toBeDefined();
     expect(request).not.toHaveProperty("employeeId");
+  });
+
+  it("offers checkout for a legacy open PRESENT record", async () => {
+    const legacy = {
+      ...attendance,
+      checkOutTime: null,
+      totalWorkingMinutes: null,
+    };
+    vi.mocked(attendanceApi.getOpenAttendance).mockResolvedValue(legacy);
+    vi.mocked(attendanceApi.checkOut).mockResolvedValue({
+      ...legacy,
+      checkOutTime: "2026-03-10T10:00:00Z",
+      totalWorkingMinutes: 120,
+      status: "ABSENT",
+    });
+    const user = userEvent.setup();
+    renderAttendancePage(UserRole.Employee);
+    await user.click(
+      screen.getByRole("button", { name: "Enter EMPLOYEE attendance" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Check out" }));
+    await user.click(screen.getByRole("button", { name: "Confirm check-out" }));
+    await waitFor(() =>
+      expect(attendanceApi.checkOut).toHaveBeenCalledWith(undefined),
+    );
+  });
+
+  it("withholds attendance actions when the open-session request fails", async () => {
+    vi.mocked(attendanceApi.getOpenAttendance).mockRejectedValue(
+      new Error("Open session unavailable"),
+    );
+    const user = userEvent.setup();
+    renderAttendancePage(UserRole.Employee);
+    await user.click(
+      screen.getByRole("button", { name: "Enter EMPLOYEE attendance" }),
+    );
+    expect(
+      await screen.findByText("Unable to confirm attendance state"),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Check in" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Check out" }),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps correction controls hidden from managers", async () => {

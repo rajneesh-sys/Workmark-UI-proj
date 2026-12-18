@@ -82,6 +82,7 @@ export async function mockTenantDashboard(
     "/leaves/pending": emptyPage,
     "/leaves/balances/mine": [],
     "/attendance/mine": emptyPage,
+    "/attendance/open": null,
     "/attendance/daily": emptyPage,
   };
   for (const [path, response] of Object.entries(data)) {

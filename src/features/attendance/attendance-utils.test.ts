@@ -72,6 +72,59 @@ describe("attendance date and status utilities", () => {
     );
   });
 
+  it.each([
+    ["2026-03-11T02:00:00.987653321Z", false],
+    ["2026-03-11T02:00:00.987654321Z", false],
+    ["2026-03-11T02:00:00.987654322Z", false],
+    ["2026-03-11T02:00:00.987655321Z", true],
+    ["2026-03-11T02:00:00.123456789Z", false],
+    ["2026-03-11T02:00:01.123456789Z", true],
+  ])(
+    "compares fractional instants at the strict threshold: %s",
+    (end, present) => {
+      const start = "2026-03-10T23:00:00.987654321Z";
+      expect(eligibleCorrectionStatuses(start, end).includes("PRESENT")).toBe(
+        present,
+      );
+    },
+  );
+
+  it("preserves nanoseconds across a second and timezone offset boundary", () => {
+    expect(
+      eligibleCorrectionStatuses(
+        "2026-03-10T23:00:00.999999999Z",
+        "2026-03-11T07:30:01.000000000+05:30",
+      ),
+    ).toContain("PRESENT");
+    expect(
+      formatElapsedWorkingTime(
+        "2026-03-10T23:00:00.250000000Z",
+        "2026-03-11T02:00:00.750000000Z",
+      ),
+    ).toBe("3h 0.5s");
+  });
+
+  it("truncates pre-epoch instants toward the earlier microsecond", () => {
+    const start = "1969-12-31T20:00:00.123456789Z";
+    expect(
+      eligibleCorrectionStatuses(start, "1969-12-31T23:00:00.123456001Z"),
+    ).not.toContain("PRESENT");
+    expect(
+      eligibleCorrectionStatuses(start, "1969-12-31T23:00:00.123457001Z"),
+    ).toContain("PRESENT");
+  });
+
+  it("allows checkout for a legacy PRESENT record without checkout", () => {
+    expect(getAttendanceAction([record], "2026-03-10")).toBe("check-out");
+    expect(getAttendanceAction([record], "2026-03-11")).toBe("check-out");
+    expect(
+      getAttendanceAction(
+        [{ ...record, checkOutTime: "2026-03-10T11:00:00Z" }],
+        "2026-03-10",
+      ),
+    ).toBe("unavailable");
+  });
+
   it("displays actual elapsed time including sub-minute precision", () => {
     expect(
       formatElapsedWorkingTime(
@@ -79,6 +132,18 @@ describe("attendance date and status utilities", () => {
         "2026-03-11T02:00:00.123457Z",
       ),
     ).toBe("3h 0.000001s");
+    expect(
+      formatElapsedWorkingTime(
+        "2026-03-10T23:00:00.987654321Z",
+        "2026-03-11T02:00:00.987654322Z",
+      ),
+    ).toBe("3h 0.000000001s");
+    expect(
+      formatElapsedWorkingTime(
+        "2026-03-10T23:00:00.987654321Z",
+        "2026-03-11T02:00:00.987654320Z",
+      ),
+    ).toBe("2h 59m 59.999999999s");
   });
 
   it("does not allow actions for an unknown status or an existing day record", () => {

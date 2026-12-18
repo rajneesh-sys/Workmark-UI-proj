@@ -30,20 +30,28 @@ export function eligibleCorrectionStatuses(
   checkIn: string,
   checkOut: string | null,
 ): readonly KnownAttendanceStatus[] {
-  const start = instantNanoseconds(checkIn);
-  if (start === null) return [];
+  const startNanos = instantNanoseconds(checkIn);
+  if (startNanos === null) return [];
   if (checkOut === null) return ["IN_PROGRESS"];
-  const end = instantNanoseconds(checkOut);
-  if (end === null || end < start) return [];
+  const endNanos = instantNanoseconds(checkOut);
+  if (endNanos === null) return [];
+  const start = floorMicroseconds(startNanos);
+  const end = floorMicroseconds(endNanos);
+  if (end < start) return [];
   const exceptions: KnownAttendanceStatus[] = [
     "ABSENT",
     "HALF_DAY",
     "LATE",
     "ON_LEAVE",
   ];
-  return end - start > 10_800_000_000_000n
+  return end - start > 10_800_000_000n
     ? ["PRESENT", ...exceptions]
     : exceptions;
+}
+
+function floorMicroseconds(nanoseconds: bigint): bigint {
+  const microseconds = nanoseconds / 1_000n;
+  return nanoseconds % 1_000n < 0n ? microseconds - 1n : microseconds;
 }
 
 function instantNanoseconds(value: string): bigint | null {
@@ -51,6 +59,7 @@ function instantNanoseconds(value: string): bigint | null {
   if (!Number.isFinite(milliseconds)) return null;
   const fraction = /\.(\d{1,9})(?=Z|[+-]\d\d:\d\d$)/i.exec(value)?.[1] ?? "";
   const nanoseconds = BigInt(fraction.padEnd(9, "0") || "0");
+  // Date.parse already includes the first three fractional digits.
   return BigInt(milliseconds) * 1_000_000n + (nanoseconds % 1_000_000n);
 }
 

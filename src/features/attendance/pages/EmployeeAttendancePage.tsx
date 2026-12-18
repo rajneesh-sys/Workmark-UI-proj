@@ -24,6 +24,7 @@ import {
 import {
   useMonthlyAttendanceSummary,
   useMyAttendance,
+  useOpenAttendance,
 } from "../attendance-query";
 import type { AttendanceView } from "../../../types/api";
 import { formatAttendanceDate, getCompanyDate } from "../attendance-utils";
@@ -63,6 +64,10 @@ export function EmployeeAttendancePage() {
       size: 100,
       sort: "attendanceDate,desc",
     },
+    Boolean(user?.employeeId && recentRange),
+  );
+  const openQuery = useOpenAttendance(
+    undefined,
     Boolean(user?.employeeId && recentRange),
   );
   const historyQuery = useMyAttendance(
@@ -122,10 +127,20 @@ export function EmployeeAttendancePage() {
         </p>
       ) : companyDate && timeZoneId && recentRange && user?.employeeId ? (
         <AttendanceActionPanel
-          records={recentQuery.data?.content}
-          isPending={recentQuery.isPending}
-          isError={recentQuery.isError}
-          onRetry={() => void recentQuery.refetch()}
+          records={
+            recentQuery.data && openQuery.isSuccess
+              ? [
+                  ...(openQuery.data ? [openQuery.data] : []),
+                  ...recentQuery.data.content,
+                ]
+              : undefined
+          }
+          isPending={recentQuery.isPending || openQuery.isPending}
+          isError={recentQuery.isError || openQuery.isError}
+          onRetry={() => {
+            void recentQuery.refetch();
+            void openQuery.refetch();
+          }}
           companyDate={companyDate}
           timeZoneId={timeZoneId}
         />

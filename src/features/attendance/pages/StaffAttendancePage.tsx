@@ -31,6 +31,7 @@ import {
   useDailyAttendance,
   useEmployeeAttendance,
   useMonthlyAttendanceSummary,
+  useOpenAttendance,
 } from "../attendance-query";
 import {
   formatAttendanceDate,
@@ -105,6 +106,14 @@ export function StaffAttendancePage() {
       size: 100,
       sort: "attendanceDate,desc",
     },
+    Boolean(
+      selectedEmployee?.status === "ACTIVE" &&
+      employeeRange &&
+      activeTab === "employee",
+    ),
+  );
+  const openEmployeeQuery = useOpenAttendance(
+    selectedEmployee?.id,
     Boolean(
       selectedEmployee?.status === "ACTIVE" &&
       employeeRange &&
@@ -361,16 +370,28 @@ export function StaffAttendancePage() {
           employeeRange &&
           timeZoneId ? (
             <AttendanceActionPanel
-              records={recentEmployeeQuery.data?.content}
+              records={
+                recentEmployeeQuery.data && openEmployeeQuery.isSuccess
+                  ? [
+                      ...(openEmployeeQuery.data
+                        ? [openEmployeeQuery.data]
+                        : []),
+                      ...recentEmployeeQuery.data.content,
+                    ]
+                  : undefined
+              }
               isPending={
                 selectedEmployee.status === "ACTIVE" &&
-                recentEmployeeQuery.isPending
+                (recentEmployeeQuery.isPending || openEmployeeQuery.isPending)
               }
               isError={
                 selectedEmployee.status === "ACTIVE" &&
-                recentEmployeeQuery.isError
+                (recentEmployeeQuery.isError || openEmployeeQuery.isError)
               }
-              onRetry={() => void recentEmployeeQuery.refetch()}
+              onRetry={() => {
+                void recentEmployeeQuery.refetch();
+                void openEmployeeQuery.refetch();
+              }}
               companyDate={today}
               timeZoneId={timeZoneId}
               employeeId={selectedEmployee.id}

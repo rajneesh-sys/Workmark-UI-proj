@@ -6,6 +6,7 @@ import {
   checkIn,
   checkOut,
   correctAttendance,
+  getOpenAttendance,
   getMonthlyAttendanceSummary,
   listAttendanceCorrections,
   listDailyAttendance,
@@ -17,6 +18,17 @@ import {
   type AttendancePageParams,
   type AttendanceSummaryParams,
 } from "./attendance-api";
+
+export function useOpenAttendance(
+  employeeId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.attendance.open(employeeId),
+    queryFn: ({ signal }) => getOpenAttendance(employeeId, signal),
+    enabled,
+  });
+}
 
 export function useMyAttendance(params: AttendanceDateRange, enabled = true) {
   const filters: Readonly<Record<string, string | number | undefined>> = {

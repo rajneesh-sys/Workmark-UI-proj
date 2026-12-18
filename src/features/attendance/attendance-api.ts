@@ -44,6 +44,20 @@ export interface AttendanceActionRequest {
   employeeId?: string;
 }
 
+export async function getOpenAttendance(
+  employeeId?: string,
+  signal?: AbortSignal,
+): Promise<AttendanceView | null> {
+  const response = await apiClient.get<ApiResponse<unknown>>(
+    "/attendance/open",
+    {
+      ...(employeeId ? { params: { employeeId } } : {}),
+      ...(signal ? { signal } : {}),
+    },
+  );
+  return readAttendanceResponse(response.data, attendanceViewSchema.nullable());
+}
+
 export async function listMyAttendance(
   params: AttendanceDateRange,
   signal?: AbortSignal,

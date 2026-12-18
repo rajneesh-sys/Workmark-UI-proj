@@ -133,24 +133,29 @@ not retry automatically and invalidate attendance data after success. A 404
 or 409 from check-in/out also refreshes server state because those responses can
 indicate an already-changed attendance session.
 
-| Workflow                 | Endpoints used                                                                                                           | Role/scope behavior                                                                                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Employee self-service    | `POST /attendance/check-in`, `POST /attendance/check-out`, `GET /attendance/mine`, `GET /attendance/summary/monthly`     | Check-in/out bodies omit `employeeId`; the backend resolves the authenticated employee. History uses only the authenticated employee.                          |
-| Daily records            | `GET /attendance/daily`                                                                                                  | Company Admin and HR receive company-scoped rows; Managers receive authorized direct-report rows. Daily responses contain recorded rows only.                  |
-| Employee history/actions | `GET /attendance/employee`, `GET /attendance/summary/monthly`, `POST /attendance/check-in`, `POST /attendance/check-out` | The chosen employee comes from the role-authorized employee directory. Backend authorization remains authoritative; Managers are restricted to direct reports. |
-| Corrections              | `POST /attendance/{id}/corrections`, `GET /attendance/{id}/corrections`                                                  | Company Admin and HR only. Corrections are saved with a required reason and immutable backend audit history.                                                   |
+| Workflow                 | Endpoints used                                                                                                                                   | Role/scope behavior                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Employee self-service    | `POST /attendance/check-in`, `POST /attendance/check-out`, `GET /attendance/open`, `GET /attendance/mine`, `GET /attendance/summary/monthly`     | Check-in/out bodies and the open-session request omit `employeeId`; the backend resolves the authenticated employee. History uses only the authenticated employee. |
+| Daily records            | `GET /attendance/daily`                                                                                                                          | Company Admin and HR receive company-scoped rows; Managers receive authorized direct-report rows. Daily responses contain recorded rows only.                      |
+| Employee history/actions | `GET /attendance/open`, `GET /attendance/employee`, `GET /attendance/summary/monthly`, `POST /attendance/check-in`, `POST /attendance/check-out` | Staff supply `employeeId`; backend authorization remains authoritative and Managers are restricted to direct reports.                                              |
+| Corrections              | `POST /attendance/{id}/corrections`, `GET /attendance/{id}/corrections`                                                                          | Company Admin and HR only. Corrections are saved with a required reason and immutable backend audit history.                                                       |
 
 Attendance dates use `YYYY-MM-DD`; timestamps are instants displayed in the
 company's IANA timezone. Check-in returns `IN_PROGRESS`; checkout returns
 `PRESENT` only for elapsed time strictly greater than three hours, otherwise
-`ABSENT`. Authorized corrections may explicitly use other completed statuses.
+`ABSENT`. Attendance timestamps are truncated to microseconds before validation,
+duration calculation, persistence, and correction auditing; sub-microsecond
+differences do not affect status. Authorized corrections may explicitly use other completed statuses.
 The backend remains authoritative; the correction form previews eligible
 statuses and the interface does not infer absence from a missing daily row.
 The monthly summary expects `inProgressDays`, and report groups expect
 `inProgress`; coordinate deployment with the backend contract update. Older
-historical rows retain their stored status until an authorized correction.
-There is no dedicated open-session endpoint, so older open check-ins can only
-be confirmed by the backend on an action. See the [attendance contract audit](./ATTENDANCE_MANAGEMENT_AUDIT.md)
+historical rows retain their stored status until an authorized correction or
+checkout. An open legacy `PRESENT` row can still be checked out; the backend
+then calculates its final status from the elapsed duration.
+The open-session endpoint returns the employee's open record regardless of its
+attendance date or stored status, or `null` when none exists. The backend
+rechecks state on every action. See the [attendance contract audit](./ATTENDANCE_MANAGEMENT_AUDIT.md)
 for verified fields, status values, sorting, conflicts, and integration gaps.
 
 ## Reporting endpoints
