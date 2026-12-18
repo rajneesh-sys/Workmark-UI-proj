@@ -141,8 +141,14 @@ indicate an already-changed attendance session.
 | Corrections              | `POST /attendance/{id}/corrections`, `GET /attendance/{id}/corrections`                                                  | Company Admin and HR only. Corrections are saved with a required reason and immutable backend audit history.                                                   |
 
 Attendance dates use `YYYY-MM-DD`; timestamps are instants displayed in the
-company's IANA timezone. The interface does not infer absence from a missing
-daily row, calculate working-time policies, or expose unsupported filters.
+company's IANA timezone. Check-in returns `IN_PROGRESS`; checkout returns
+`PRESENT` only for elapsed time strictly greater than three hours, otherwise
+`ABSENT`. Authorized corrections may explicitly use other completed statuses.
+The backend remains authoritative; the correction form previews eligible
+statuses and the interface does not infer absence from a missing daily row.
+The monthly summary expects `inProgressDays`, and report groups expect
+`inProgress`; coordinate deployment with the backend contract update. Older
+historical rows retain their stored status until an authorized correction.
 There is no dedicated open-session endpoint, so older open check-ins can only
 be confirmed by the backend on an action. See the [attendance contract audit](./ATTENDANCE_MANAGEMENT_AUDIT.md)
 for verified fields, status values, sorting, conflicts, and integration gaps.

@@ -6,6 +6,7 @@ import type {
 import { getCompanyDate } from "../dashboard/dashboard-utils";
 
 export const attendanceStatuses = [
+  "IN_PROGRESS",
   "PRESENT",
   "ABSENT",
   "HALF_DAY",
@@ -17,12 +18,41 @@ const statusPresentation: Record<
   KnownAttendanceStatus,
   { label: string; tone: "green" | "red" | "amber" | "blue" }
 > = {
+  IN_PROGRESS: { label: "In progress", tone: "blue" },
   PRESENT: { label: "Present", tone: "green" },
   ABSENT: { label: "Absent", tone: "red" },
   HALF_DAY: { label: "Half day", tone: "amber" },
   LATE: { label: "Late", tone: "amber" },
   ON_LEAVE: { label: "On leave", tone: "blue" },
 };
+
+export function eligibleCorrectionStatuses(
+  checkIn: string,
+  checkOut: string | null,
+): readonly KnownAttendanceStatus[] {
+  const start = instantNanoseconds(checkIn);
+  if (start === null) return [];
+  if (checkOut === null) return ["IN_PROGRESS"];
+  const end = instantNanoseconds(checkOut);
+  if (end === null || end < start) return [];
+  const exceptions: KnownAttendanceStatus[] = [
+    "ABSENT",
+    "HALF_DAY",
+    "LATE",
+    "ON_LEAVE",
+  ];
+  return end - start > 10_800_000_000_000n
+    ? ["PRESENT", ...exceptions]
+    : exceptions;
+}
+
+function instantNanoseconds(value: string): bigint | null {
+  const milliseconds = Date.parse(value);
+  if (!Number.isFinite(milliseconds)) return null;
+  const fraction = /\.(\d{1,9})(?=Z|[+-]\d\d:\d\d$)/i.exec(value)?.[1] ?? "";
+  const nanoseconds = BigInt(fraction.padEnd(9, "0") || "0");
+  return BigInt(milliseconds) * 1_000_000n + (nanoseconds % 1_000_000n);
+}
 
 export function isKnownAttendanceStatus(
   status: AttendanceStatus,
@@ -68,7 +98,7 @@ export function formatAttendanceTimestamp(
   if (!value) return "—";
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
-    timeStyle: "short",
+    timeStyle: "medium",
     timeZone: timeZoneId,
   }).format(new Date(value));
 }
@@ -89,6 +119,27 @@ export function formatWorkingMinutes(value: number | null): string {
   const minutes = value % 60;
   if (hours === 0) return `${minutes}m`;
   return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
+}
+
+export function formatElapsedWorkingTime(
+  checkIn: string,
+  checkOut: string | null,
+): string {
+  if (checkOut === null) return "—";
+  const start = instantNanoseconds(checkIn);
+  const end = instantNanoseconds(checkOut);
+  if (start === null || end === null || end < start) return "Invalid duration";
+  const elapsed = end - start;
+  const seconds = elapsed / 1_000_000_000n;
+  const minutes = Number(seconds / 60n);
+  const remainder = seconds % 60n;
+  const nanos = elapsed % 1_000_000_000n;
+  const fraction = nanos
+    ? `.${nanos.toString().padStart(9, "0").replace(/0+$/, "")}`
+    : "";
+  return remainder || nanos
+    ? `${formatWorkingMinutes(minutes)} ${remainder}${fraction}s`
+    : formatWorkingMinutes(minutes);
 }
 
 export function getPreviousCompanyDate(companyDate: string): string {
@@ -198,9 +249,10 @@ export function companyLocalDateTimeToInstant(
   value: string,
   timeZoneId: string,
 ): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(
-    value,
-  );
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(
+      value,
+    );
   if (!match) throw new Error("Enter a valid local date and time.");
   const requested: LocalDateTimeParts = {
     year: Number(match[1]),
@@ -210,7 +262,8 @@ export function companyLocalDateTimeToInstant(
     minute: Number(match[5]),
     second: Number(match[6] ?? "0"),
   };
-  const wallEpoch = wallTimeEpoch(requested);
+  const fraction = Number((match[7] ?? "").padEnd(3, "0")) || 0;
+  const wallEpoch = wallTimeEpoch(requested) + fraction;
   const normalized = new Date(wallEpoch);
   if (
     normalized.getUTCFullYear() !== requested.year ||
@@ -234,7 +287,8 @@ export function companyLocalDateTimeToInstant(
   ) {
     const probe = new Date(wallEpoch + offset);
     const zoneParts = localPartsAt(probe, formatter);
-    const zoneOffset = wallTimeEpoch(zoneParts) - probe.getTime();
+    const zoneOffset =
+      wallTimeEpoch(zoneParts) - Math.floor(probe.getTime() / 1000) * 1000;
     const candidate = wallEpoch - zoneOffset;
     if (
       sameLocalTime(localPartsAt(new Date(candidate), formatter), requested)

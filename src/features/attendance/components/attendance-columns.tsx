@@ -3,7 +3,7 @@ import type { AttendanceView } from "../../../types/api";
 import {
   formatAttendanceDate,
   formatAttendanceTimestamp,
-  formatWorkingMinutes,
+  formatElapsedWorkingTime,
 } from "../attendance-utils";
 import { AttendanceStatusBadge } from "./AttendanceStatusBadge";
 
@@ -31,7 +31,8 @@ export function getAttendanceColumns(
     {
       key: "working-time",
       header: "Recorded duration",
-      render: (record) => formatWorkingMinutes(record.totalWorkingMinutes),
+      render: (record) =>
+        formatElapsedWorkingTime(record.checkInTime, record.checkOutTime),
     },
     {
       key: "status",

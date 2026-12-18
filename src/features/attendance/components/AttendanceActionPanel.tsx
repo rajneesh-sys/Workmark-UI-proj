@@ -15,6 +15,7 @@ import { useCheckIn, useCheckOut } from "../attendance-query";
 import {
   formatAttendanceDate,
   formatAttendanceTimestamp,
+  formatElapsedWorkingTime,
   formatWorkingMinutes,
   getAttendanceAction,
 } from "../attendance-utils";
@@ -143,6 +144,13 @@ export function AttendanceActionPanel({
                     timeZoneId,
                   )}
                 </span>
+                <span>
+                  Recorded duration:{" "}
+                  {formatElapsedWorkingTime(
+                    todayRecord.checkInTime,
+                    todayRecord.checkOutTime,
+                  )}
+                </span>
               </div>
             ) : (
               <p className="attendance-action__note">
@@ -175,6 +183,10 @@ export function AttendanceActionPanel({
                 No action is available for this attendance state.
               </p>
             )}
+            <p className="attendance-action__note">
+              A completed session must exceed three hours to be marked Present.
+              Exactly three hours or less is marked Absent.
+            </p>
             <p className="attendance-action__note">
               WorkMark records server time in the company timezone. The API does
               not expose a separate open-session endpoint, so older open

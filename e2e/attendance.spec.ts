@@ -91,6 +91,7 @@ test("employee attendance is responsive and reads only self-scoped data", async 
           employeeId,
           year: 2026,
           month: 3,
+          inProgressDays: 0,
           presentDays: 0,
           absentDays: 0,
           halfDays: 0,
@@ -128,4 +129,94 @@ test("Super Admin cannot open tenant attendance routes directly", async ({
   await expect(
     page.getByRole("heading", { name: "You don’t have access" }),
   ).toBeVisible();
+});
+
+test("employee sees in-progress and final checkout status from the API", async ({
+  page,
+}) => {
+  await mockTenantDashboard(page, companyId, employeeId);
+  const date = new Date().toISOString().slice(0, 10);
+  let record: Record<string, unknown> | null = null;
+  await page.route("**/attendance/mine**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(
+        envelope({
+          ...emptyPage(),
+          content: record ? [record] : [],
+          totalElements: record ? 1 : 0,
+          totalPages: record ? 1 : 0,
+        }),
+      ),
+    });
+  });
+  await page.route("**/attendance/summary/monthly**", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(
+        envelope({
+          employeeId,
+          year: Number(date.slice(0, 4)),
+          month: Number(date.slice(5, 7)),
+          inProgressDays: record?.status === "IN_PROGRESS" ? 1 : 0,
+          presentDays: 0,
+          absentDays: record?.status === "ABSENT" ? 1 : 0,
+          halfDays: 0,
+          lateDays: 0,
+          onLeaveDays: 0,
+          totalWorkingMinutes: record?.status === "ABSENT" ? 60 : 0,
+        }),
+      ),
+    });
+  });
+  await page.route("**/attendance/check-in", async (route) => {
+    record = {
+      id: "44444444-4444-4444-8444-444444444444",
+      companyId,
+      employeeId,
+      attendanceDate: date,
+      checkInTime: `${date}T08:00:00Z`,
+      checkOutTime: null,
+      totalWorkingMinutes: null,
+      status: "IN_PROGRESS",
+    };
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(envelope(record)),
+    });
+  });
+  await page.route("**/attendance/check-out", async (route) => {
+    record = {
+      ...record,
+      checkOutTime: `${date}T09:00:00Z`,
+      totalWorkingMinutes: 60,
+      status: "ABSENT",
+    };
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(envelope(record)),
+    });
+  });
+  await signIn(page, "EMPLOYEE");
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/attendance");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await page.getByRole("button", { name: "Check in", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm check-in" })
+    .click();
+  await expect(
+    page.getByLabel("Attendance status: In progress").first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Check out", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Confirm check-out" })
+    .click();
+  await expect(
+    page.getByLabel("Attendance status: Absent").first(),
+  ).toBeVisible();
+  await expect(page.getByText("Recorded duration: 1h")).toBeVisible();
 });

@@ -259,6 +259,7 @@ function AttendancePanel({
               <tr>
                 <th>Date</th>
                 <th>Records</th>
+                <th>In progress</th>
                 <th>Present</th>
                 <th>Absent</th>
                 <th>Completed minutes</th>
@@ -270,6 +271,7 @@ function AttendancePanel({
                 <tr key={row.key ?? "unknown"}>
                   <td>{row.key ?? "Unavailable"}</td>
                   <td>{formatNumber(row.recordCount)}</td>
+                  <td>{formatNumber(row.inProgress)}</td>
                   <td>{formatNumber(row.present)}</td>
                   <td>{formatNumber(row.absent)}</td>
                   <td>{formatNumber(row.completedMinutes)}</td>
