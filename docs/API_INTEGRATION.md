@@ -187,6 +187,32 @@ leaves deferred metrics such as absenteeism, payroll-ready time, historical
 department attribution, and approval turnaround unavailable until supported
 backend contracts exist.
 
+## Bulk employee import endpoints
+
+The import feature (`/team/import`, Company Admin and HR only) uses typed
+services in `src/features/employees/employee-imports-api.ts`. Uploads are sent
+as `multipart/form-data` with a 120-second timeout; downloads reuse the shared
+Blob helper in `src/lib/file-download.ts` (sanitized server filenames, object
+URL cleanup). Files are checked client side for extension (`.csv`, `.xlsx`,
+`.xls`), emptiness, and the backend-advertised size limit before upload; the
+backend remains authoritative.
+
+| Workflow       | Endpoint                                           | Frontend behavior                                                                                                                                                                                                                                            |
+| -------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Limits/columns | `GET /employees/imports/limits`                    | Drives the template column guide and the client-side size check.                                                                                                                                                                                             |
+| Template       | `GET /employees/imports/template?format=csv\|xlsx` | Authenticated Blob download; the XLSX contains an Instructions sheet and the company's department names.                                                                                                                                                     |
+| Preview        | `POST /employees/imports` (multipart `file`)       | Returns the staged import with `summary` counts and `rows[]` (status `VALID`/`INVALID`/`DUPLICATE`, `errors[]`, `warnings[]`). Nothing is written yet. File-level problems arrive as HTTP 400/413 with `fieldErrors.file`, which the page displays verbatim. |
+| Confirm        | `POST /employees/imports/{id}/confirm`             | Body `{ mode: "ALL_OR_NOTHING" \| "VALID_ROWS_ONLY", provisionAccounts }`. A `200` with status `COMPLETED` or `REJECTED` (re-validation failed, nothing written); `409` for expired/finished imports. Success invalidates the `employees` query prefix.      |
+| Error report   | `GET /employees/imports/{id}/error-report`         | CSV Blob download of rows that were not imported.                                                                                                                                                                                                            |
+| History        | `GET /employees/imports?page=`                     | Audit listing without row detail (available to the client; not yet surfaced in the UI).                                                                                                                                                                      |
+
+The confirmation dialog states how many rows will be created/skipped and
+whether login accounts will be provisioned. Setup tokens are never part of the
+import contract. Row-level results are rendered inline and paginated client side
+(50 rows per page); previews expire after 24 hours on the backend, after which
+the page asks for a fresh upload. See the backend `docs/employee-import/`
+design and OpenAPI for validation codes.
+
 `login` validates the success envelope and response fields at runtime before the token or user enters application state. `/auth/me` returns a role, not granular permission claims; the client uses the audited role matrix for UX and does not infer extra permissions. Activation/reset pages capture `/activate?token=...` and `/reset-password?token=...` in transient state and remove the token from the current URL. Backend email links use `WORKMARK_FRONTEND_BASE_URL`; configure it to the deployed frontend origin and ensure hosting logs redact the initial request query string. See [security hardening](./FRONTEND_SECURITY_HARDENING.md) and the backend repository's `docs/integration/BACKEND_IMPLEMENTATION_REPORT.md`.
 
 ## Errors and authorization
