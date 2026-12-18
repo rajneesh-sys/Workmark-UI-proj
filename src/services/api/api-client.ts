@@ -27,7 +27,6 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     );
   }
 
-  config.headers.set("Accept", "application/json");
   if (config.headers.get("Authorization") !== false) {
     const token = getAccessToken();
     if (token) {

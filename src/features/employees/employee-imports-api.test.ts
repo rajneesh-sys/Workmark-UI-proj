@@ -36,8 +36,7 @@ beforeEach(() => {
       status: 200,
       statusText: "OK",
       headers: new AxiosHeaders({
-        "content-disposition":
-          'attachment; filename="workmark-employee-import-template.csv"',
+        "content-disposition": `attachment; filename="workmark-employee-import-template.${config.params?.format ?? "csv"}"`,
       }),
       config,
     };
@@ -91,15 +90,25 @@ describe("employee import API services", () => {
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => undefined);
 
+    const excelTemplate = await downloadImportTemplate("xlsx");
     const template = await downloadImportTemplate("csv");
     const report = await downloadImportErrorReport("import-1");
 
+    expect(excelTemplate.filename).toBe(
+      "workmark-employee-import-template.xlsx",
+    );
     expect(template.filename).toBe("workmark-employee-import-template.csv");
     expect(report.filename).toBe("workmark-employee-import-template.csv");
-    expect(requests[0]?.params).toEqual({ format: "csv" });
+    expect(requests[0]?.params).toEqual({ format: "xlsx" });
+    expect(requests[0]?.headers.get("Accept")).toBe(
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
     expect(requests[0]?.responseType).toBe("blob");
-    expect(requests[1]?.url).toBe("/employees/imports/import-1/error-report");
-    expect(click).toHaveBeenCalledTimes(2);
+    expect(requests[1]?.params).toEqual({ format: "csv" });
+    expect(requests[1]?.headers.get("Accept")).toBe("text/csv");
+    expect(requests[2]?.url).toBe("/employees/imports/import-1/error-report");
+    expect(requests[2]?.headers.get("Accept")).toBe("text/csv");
+    expect(click).toHaveBeenCalledTimes(3);
   });
 
   it("validates files on the client before upload", () => {
