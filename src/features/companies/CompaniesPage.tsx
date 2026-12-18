@@ -711,6 +711,16 @@ export function CompaniesPage() {
         <DialogContent
           ref={detailsDialogRef}
           className="company-details-dialog"
+          onEscapeKeyDown={(event) => {
+            // A newly opened confirmation may not yet be the active Radix layer.
+            if (resendTarget) {
+              event.preventDefault();
+              closeResendDialog();
+            } else if (lifecycleTarget) {
+              event.preventDefault();
+              closeLifecycleDialog();
+            }
+          }}
           onCloseAutoFocus={(event) => {
             if (detailsTriggerRef.current?.isConnected) {
               event.preventDefault();

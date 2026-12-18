@@ -110,15 +110,36 @@ export type ExportReportType =
   | "leave-upcoming"
   | "leave-pending";
 
+const exportDateRange: Record<ExportReportType, boolean> = {
+  "workforce-summary": false,
+  "employee-directory": false,
+  "joining-trend": true,
+  "attendance-records": true,
+  "attendance-monthly": true,
+  "leave-requests": true,
+  "leave-employees": true,
+  "leave-upcoming": true,
+  "leave-pending": false,
+};
+
+export function exportRequiresDateRange(reportType: ExportReportType): boolean {
+  return exportDateRange[reportType];
+}
+
 export async function downloadReport(
   reportType: ExportReportType,
   format: "csv" | "xlsx",
   params: ReportingFilters,
 ): Promise<{ filename: string }> {
+  const { from, to, ...otherFilters } = params;
   const response = await apiClient.get<Blob>(
     `/reporting/exports/${encodeURIComponent(reportType)}`,
     {
-      params: { ...params, format },
+      params: {
+        ...otherFilters,
+        ...(exportRequiresDateRange(reportType) ? { from, to } : {}),
+        format,
+      },
       responseType: "blob",
       timeout: exportRequestTimeoutMs,
       headers: {
