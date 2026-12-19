@@ -2,7 +2,7 @@
 
 **Audit scope:** `Workmark-Backend-proj`, source and configuration reviewed on 2026-12-05.  
 **Base path:** `/api/v1`  
-**Contract rule:** Controller/service/DTO implementation is authoritative. The backend packages generated OpenAPI JSON at `/v3/api-docs` and interactive Swagger UI at `/swagger-ui.html`. OpenAPI JSON is disabled by default in production, and documentation routes are non-public by default. All successful controller responses use `ApiResponse<T>` unless noted, including `success`, `message`, `data`, and `timestamp`. No endpoint below is inferred from an entity or service.
+**Contract rule:** Controller/service/DTO implementation is authoritative. Generated OpenAPI JSON is available at `/v3/api-docs` only when `SWAGGER_ENABLED=true`; production defaults to disabled, and the endpoint requires authentication unless `SWAGGER_PUBLIC=true` is explicitly configured. Interactive Swagger UI was removed for security reasons and must not be restored. Use Postman or IntelliJ HTTP Client for requests; do not commit bearer tokens or credentials. All successful controller responses use `ApiResponse<T>` unless noted, including `success`, `message`, `data`, and `timestamp`. No endpoint below is inferred from an entity or service.
 
 ## Conventions and errors
 
@@ -11,6 +11,18 @@
 - Observed error statuses include `400` (validation, malformed input, invalid state/input), `401` (missing/invalid/expired bearer token or invalid credentials), `403` (forbidden), `404` (resource outside the requested company is generally reported as not found), `409` (conflict), `429` (login rate limit), and `500` (unexpected error; generic message).
 - Spring `Pageable` query parameters are zero-based `page`, `size`, and `sort` (Spring syntax such as `sort=field,asc`). Page size must be positive and is capped at 100. `PageResponse<T>` contains `content`, `pageNumber`, `pageSize`, `totalElements`, `totalPages`, `first`, and `last`. Supported sort fields and defaults are endpoint/service-specific as listed below; invalid sort fields return 400.
 - UUID path/query/body identifiers are backend resource identifiers, not tenant selectors. The company is derived from the authenticated account.
+
+## API documentation and client tools
+
+When enabled by the backend operator, `GET /v3/api-docs` returns the OpenAPI
+document. In production, `SWAGGER_ENABLED` defaults to `false`; when enabled,
+the document remains authenticated unless `SWAGGER_PUBLIC=true` is explicitly
+set. Do not expose it publicly without a separate security decision. The
+interactive Swagger UI and its dependency were removed for security reasons.
+Import the OpenAPI JSON into Postman where available, or use Postman's
+collection/environment tools or IntelliJ HTTP Client `.http` files. Keep
+tokens in local, untracked secrets/environment storage, never in committed
+collections, `.http` files, screenshots, or logs.
 
 ## Authentication (`AuthController`)
 
@@ -96,11 +108,29 @@ Controller-wide roles are `COMPANY_ADMIN`, `HR`, `MANAGER`, `EMPLOYEE`. Service-
 | `POST /leaves/{id}/cancel` | All four company roles | `LeaveActionRequest { comment }` | `LeaveView` | UUID path; employee can cancel own request; manager can cancel accessible direct-report request; admin/HR can cancel within company. Only pending/approved can be cancelled; approved leave only before it starts. Restores paid balance and records history. |
 | `GET /leaves/{id}/history` | All four company roles | None | `PageResponse<LeaveStatusHistoryView>` | UUID leave request path; owner/direct-report/current-company access policy. Pageable; allowed history sort fields are actionAt/action/previousStatus/newStatus/id. |
 | `GET /leaves/policies` | `COMPANY_ADMIN`, `HR` | None | `List<LeavePolicyView>` | Current company. |
-| `PUT /leaves/policies/{leaveType}` | `COMPANY_ADMIN`, `HR` | `LeavePolicyRequest { annualAllocationDays, carryForwardLimitDays, carryForwardExpiryMonths, allowNegativeBalance, active }`; nonnegative decimal amounts (up to 5 integer/2 fraction digits); expiry 0–120 | `LeavePolicyView` | Path enum: `CASUAL`, `SICK`, `EARNED`, `UNPAID`. Nonzero carry-forward expiry is rejected by service despite DTO allowing it. |
+| `PUT /leaves/policies/{leaveType}` | `COMPANY_ADMIN`, `HR` | `LeavePolicyRequest { annualAllocationDays, carryForwardLimitDays, carryForwardExpiryMonths, allowNegativeBalance, negativeBalanceFloorDays?, negativeBalanceRecoveryTerms?, active }`; nonnegative allocation/forward amounts, negative floor, recovery terms required when negative balances are enabled | `LeavePolicyView` | Path enum: `CASUAL`, `SICK`, `EARNED`, `UNPAID`. Nonzero carry-forward expiry is rejected by service despite DTO allowing it. |
 | `POST /leaves/balances/transactions` | `COMPANY_ADMIN`, `HR` | `LeaveBalanceTransactionRequest { employeeId, leaveType, transactionType, deltaDays, reason }`; required fields, up to 5 integer/2 fraction digits, nonblank reason/max 1000 | `LeaveBalanceEntryView` | Current company; employee must be active, policy active; transaction sign/type, annual allocation, carry-forward, unpaid leave, and negative-balance rules enforced. |
 | `GET /leaves/balances/mine` | `EMPLOYEE` | None | `List<LeaveBalanceView>` | Uses linked employee. |
 | `GET /leaves/balances/{employeeId}` | All four company roles | None | `List<LeaveBalanceView>` | UUID path; employee self / manager direct report / admin-HR current-company scope. |
 | `GET /leaves/balances/{employeeId}/ledger` | All four company roles | None | `PageResponse<LeaveBalanceEntryView>` | UUID path; same access scope; pageable, default effectiveAt descending; allowed sort fields effectiveAt/transactionType/leaveType/deltaDays/id. |
+
+### Leave policy versions and reconciliation controls
+
+These Phase 2.6 routes are restricted to `COMPANY_ADMIN` and `HR`, and tenant
+identity is derived from the authenticated account.
+
+| Method and URL | Behavior |
+|---|---|
+| `GET /leaves/policy-versions?leaveType={type}` | Lists versioned policy rules for one leave type. |
+| `POST /leaves/policy-versions` | Creates a disabled draft; policy fields are validated by `LeavePolicyVersionCreateRequest`. |
+| `POST /leaves/policy-versions/{id}/finalize-eligibility` | Freezes eligibility scope for the version. |
+| `POST /leaves/policy-versions/{id}/activate` | Activates a finalized version only prospectively and without enabling allocation. |
+| `PUT /leaves/policy-versions/{id}/effective-period` | Closes a version using an inclusive last-effective date. |
+| `POST /leaves/policy-versions/{id}/enable-automatic-allocation` | Returns 409 while the rollout flag is disabled; Phase 2.6 does not enable automatic allocation. |
+| `GET /leaves/accrual-eligibility/{employeeId}/{leaveType}/reconciliation-preview` | Read-only entitlement assessment and fingerprint; `UNPAID` is rejected. |
+| `POST /leaves/accrual-eligibility/{employeeId}/{leaveType}/reconciliation-cases` | Requests independent review using the preview fingerprint, evidence reference, and reason. Only no-adjustment assessments can enter this workflow. |
+| `GET /leaves/accrual-eligibility/reconciliation-cases/{caseId}` | Reads a tenant-scoped case and current assessment. |
+| `POST /leaves/accrual-eligibility/reconciliation-cases/{caseId}/approve` | Requires a different authorized reviewer. Changed assessments become stale; approval changes only the eligibility gate and writes no balance transaction. Cases requiring any ledger adjustment remain blocked pending the separately authorized apply workflow. |
 
 ## Attendance (`AttendanceController`)
 
@@ -121,4 +151,4 @@ Paged employee sort fields: `attendanceDate`, `employeeId`, `status`, `checkInTi
 
 ## Source of contract
 
-Verified against `AuthController`, `CompanyController`, `EmployeeController`, `DepartmentController`, `LeaveController`, `AttendanceController`; their request/response DTOs; corresponding service access checks; `SecurityConfiguration`; `GlobalExceptionHandler`; `ApiResponse` and `PageResponse`. Database tenant constraints are additionally described in [TENANT_SECURITY_MODEL.md](./TENANT_SECURITY_MODEL.md).
+Verified against `AuthController`, `CompanyController`, `EmployeeController`, `DepartmentController`, `LeaveController`, `LeavePolicyVersionController`, `LeaveReconciliationController`, and `AttendanceController`; their request/response DTOs; corresponding service access checks; `SecurityConfiguration`; `GlobalExceptionHandler`; `ApiResponse` and `PageResponse`. Database tenant constraints are additionally described in [TENANT_SECURITY_MODEL.md](./TENANT_SECURITY_MODEL.md).
