@@ -45,5 +45,5 @@ These checks are used by employee, leave, balance, and attendance services. In a
 
 - Authentication reloads account state and validates token version. Keep bearer tokens out of logs, analytics, URLs, and error reporting.
 - Avoid persistent browser token storage by default; see [AUTHENTICATION_FLOW.md](./AUTHENTICATION_FLOW.md).
-- Backend responses add security headers including restrictive CSP, `Permissions-Policy`, `Referrer-Policy`, frame denial, and HSTS. Swagger needs special handling and is disabled/non-public by default outside development.
+- Backend responses add security headers including restrictive CSP, `Permissions-Policy`, `Referrer-Policy`, frame denial, and HSTS. Generated OpenAPI JSON is disabled/non-public by default outside development; interactive Swagger UI is not packaged.
 - Tenant security is enforced server-side. UI route guards and disabled buttons are not substitutes.

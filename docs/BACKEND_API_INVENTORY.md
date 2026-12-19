@@ -2,7 +2,7 @@
 
 **Audit scope:** `Workmark-Backend-proj`, source and configuration reviewed on 2026-12-05.  
 **Base path:** `/api/v1`  
-**Contract rule:** Controller/service/DTO implementation is authoritative. OpenAPI is available in development at `/v3/api-docs` and Swagger UI at `/swagger-ui.html`; those routes are disabled by default in production. All successful controller responses use `ApiResponse<T>` unless noted, including `success`, `message`, `data`, and `timestamp`. No endpoint below is inferred from an entity or service.
+**Contract rule:** Controller/service/DTO implementation is authoritative. The generated OpenAPI JSON is available at `/v3/api-docs` when enabled; the backend does not package interactive Swagger UI. OpenAPI is disabled and non-public by default in production. All successful controller responses use `ApiResponse<T>` unless noted, including `success`, `message`, `data`, and `timestamp`. No endpoint below is inferred from an entity or service.
 
 ## Conventions and errors
 
