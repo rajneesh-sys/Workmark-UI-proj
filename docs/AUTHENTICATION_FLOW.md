@@ -67,5 +67,5 @@ The client should issue logout when possible and clear local user state even if 
 
 - CORS allows exact configured origins only, permits `Authorization` and `Content-Type`, does not allow credentials, and is empty by default. Backend operators must add the actual frontend origins to `CORS_ALLOWED_ORIGINS`.
 - Login rate limits, password-reset rate limits, proxy IP trust, outbox cryptographic key, SMTP settings, and JWT signing key are backend deployment settings. None belongs in the frontend.
-- Production OpenAPI/Swagger is disabled by default. If enabled for operations, it is non-public by default and requires bearer authentication.
+- The backend packages generated OpenAPI JSON at `/v3/api-docs` and interactive Swagger UI at `/swagger-ui.html`. OpenAPI JSON is disabled by default in production, and documentation routes are non-public by default.
 - Error responses have no stable error code; distinguish HTTP status and show safe `message`/field validation data. Do not log access tokens, passwords, reset tokens, or activation tokens.

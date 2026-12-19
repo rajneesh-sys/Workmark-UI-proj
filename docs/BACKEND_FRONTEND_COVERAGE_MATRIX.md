@@ -126,8 +126,10 @@ operation; it must not be presented as employee regularization.
 `GET /actuator/health/**` and `GET /actuator/info` are public operational
 endpoints; `GET /actuator/metrics[/**]` is restricted to Super Admin by the
 backend security chain. They are intentionally not used as product dashboard
-or company analytics APIs. Swagger/OpenAPI is operational tooling and is
-disabled by default in production.
+or company analytics APIs. The backend packages generated OpenAPI JSON at
+`/v3/api-docs` and interactive Swagger UI at `/swagger-ui.html`. OpenAPI JSON
+is disabled by default in production, and documentation routes are non-public
+by default.
 
 No endpoint exists for account listing/detail/status, generic account role
 changes, permanent company deletion/purge, company codes, general
