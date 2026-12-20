@@ -115,21 +115,26 @@ creation, holiday listing/addition, publish, and archive. The controller
 provides no edit/delete operations. Weekly-off creation/checking, employee
 assignment, and audit-log endpoints have no complete list/manage UI contract.
 
-The backend tree does **not** contain the planned Release 1.2 leave accrual or
-holiday-aware leave calculation additions, attendance policies, or employee
-regularization workflow. Existing leave policy DTOs remain the Release 1.1
-shape. Existing attendance correction is a separate HR/Company Admin-only
-operation; it must not be presented as employee regularization.
+The backend contains the versioned leave-policy calculation model and Phase
+2.6 policy lifecycle, read-only entitlement preview, and guarded
+no-adjustment reconciliation review APIs. Automatic leave allocation remains
+disabled; the scheduled processor, reconciliation apply workflow, floating
+holiday entitlement, attendance policies, and employee regularization remain
+outside the implemented frontend scope. Existing attendance correction is a
+separate HR/Company Admin-only operation; it must not be presented as employee
+regularization.
 
 ## Infrastructure and absent capabilities
 
 `GET /actuator/health/**` and `GET /actuator/info` are public operational
 endpoints; `GET /actuator/metrics[/**]` is restricted to Super Admin by the
 backend security chain. They are intentionally not used as product dashboard
-or company analytics APIs. The backend packages generated OpenAPI JSON at
-`/v3/api-docs` and interactive Swagger UI at `/swagger-ui.html`. OpenAPI JSON
-is disabled by default in production, and documentation routes are non-public
-by default.
+or company analytics APIs. Generated OpenAPI JSON is available at
+`/v3/api-docs` only when `SWAGGER_ENABLED=true`; production defaults to
+disabled, and the endpoint requires authentication unless `SWAGGER_PUBLIC=true`
+is explicitly configured. Interactive Swagger UI was removed for security
+reasons and must not be restored. Use Postman or IntelliJ HTTP Client, keeping
+tokens in local untracked storage.
 
 No endpoint exists for account listing/detail/status, generic account role
 changes, permanent company deletion/purge, company codes, general

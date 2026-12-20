@@ -45,5 +45,5 @@ These checks are used by employee, leave, balance, and attendance services. In a
 
 - Authentication reloads account state and validates token version. Keep bearer tokens out of logs, analytics, URLs, and error reporting.
 - Avoid persistent browser token storage by default; see [AUTHENTICATION_FLOW.md](./AUTHENTICATION_FLOW.md).
-- Backend responses add security headers including restrictive CSP, `Permissions-Policy`, `Referrer-Policy`, frame denial, and HSTS. The backend packages generated OpenAPI JSON at `/v3/api-docs` and interactive Swagger UI at `/swagger-ui.html`; OpenAPI JSON is disabled by default in production, and documentation routes are non-public by default.
+- Backend responses add security headers including restrictive CSP, `Permissions-Policy`, `Referrer-Policy`, frame denial, and HSTS. Generated OpenAPI JSON is available at `/v3/api-docs` only when `SWAGGER_ENABLED=true`; it requires authentication unless `SWAGGER_PUBLIC=true` is explicitly configured, and production defaults to disabled. Interactive Swagger UI was removed for security reasons and must not be restored. Use Postman or IntelliJ HTTP Client, and never commit credentials or tokens in their files.
 - Tenant security is enforced server-side. UI route guards and disabled buttons are not substitutes.
